@@ -1,0 +1,176 @@
+{
+  "model": "public/dragon.glb",
+  "sha256": "8804157fd52405fb480399782a344e0258fcf5ebcba7516027bdca55d8029ea0",
+  "bytes": 13376928,
+  "vertices": 217104,
+  "triangles": 412320,
+  "joints": 172,
+  "materials": 23,
+  "actions": [
+    "Idle",
+    "Walk",
+    "Run",
+    "Turn",
+    "Sit",
+    "Jump",
+    "Dance",
+    "Wave",
+    "Heart",
+    "Ponder",
+    "Bow"
+  ],
+  "channels": [
+    "blush",
+    "blinkR",
+    "wide",
+    "lookX",
+    "lookY",
+    "blinkL",
+    "brow",
+    "tilt",
+    "doubt",
+    "jawOpen",
+    "smile",
+    "pout",
+    "round",
+    "tongue"
+  ],
+  "expressions": [
+    "自然",
+    "微笑",
+    "开心",
+    "大笑",
+    "害羞",
+    "脸红",
+    "生气",
+    "惊讶",
+    "疑惑",
+    "困倦",
+    "悲伤",
+    "调皮",
+    "眨单眼",
+    "闭眼",
+    "嘟嘴",
+    "吐舌"
+  ],
+  "gltfValidator": {
+    "version": "2.0.0-dev.3.10",
+    "numErrors": 0,
+    "numWarnings": 0,
+    "numInfos": 0,
+    "numHints": 0,
+    "messages": [],
+    "truncated": false
+  },
+  "clips": {
+    "mode": "clips",
+    "joints": 172,
+    "continuousHands": 2,
+    "samples": 396,
+    "checkedPairs": [
+      [
+        "SilverHair",
+        "WingEdge"
+      ],
+      [
+        "SilverHair",
+        "WingMembrane"
+      ],
+      [
+        "SilverHair",
+        "Scales"
+      ],
+      [
+        "Scales",
+        "WingEdge"
+      ],
+      [
+        "Scales",
+        "WingMembrane"
+      ],
+      [
+        "Satin",
+        "Scales"
+      ],
+      [
+        "Hands",
+        "Satin"
+      ],
+      [
+        "Hands",
+        "Sleeves"
+      ],
+      [
+        "Sleeves",
+        "Scales"
+      ],
+      [
+        "Sleeves",
+        "WingMembrane"
+      ],
+      [
+        "Sleeves",
+        "WingEdge"
+      ]
+    ],
+    "gaitErrorMm": 0.51,
+    "minSeatedClearanceMm": 2.64,
+    "intersectingSamples": {}
+  },
+  "runtime": {
+    "mode": "runtime",
+    "joints": 172,
+    "continuousHands": 2,
+    "samples": 344,
+    "checkedPairs": [
+      [
+        "SilverHair",
+        "WingEdge"
+      ],
+      [
+        "SilverHair",
+        "WingMembrane"
+      ],
+      [
+        "SilverHair",
+        "Scales"
+      ],
+      [
+        "Scales",
+        "WingEdge"
+      ],
+      [
+        "Scales",
+        "WingMembrane"
+      ],
+      [
+        "Satin",
+        "Scales"
+      ],
+      [
+        "Hands",
+        "Satin"
+      ],
+      [
+        "Hands",
+        "Sleeves"
+      ],
+      [
+        "Sleeves",
+        "Scales"
+      ],
+      [
+        "Sleeves",
+        "WingMembrane"
+      ],
+      [
+        "Sleeves",
+        "WingEdge"
+      ]
+    ],
+    "gaitErrorMm": 0.36,
+    "minSeatedClearanceMm": 2.64,
+    "intersectingSamples": {}
+  },
+  "scope": "抽检所列部件对，排除腰部与尾根的设计连接区。非逐帧穷举，未覆盖任意手动关节组合。"
+}

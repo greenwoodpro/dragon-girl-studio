@@ -1,0 +1,100 @@
+{
+  "自然": {},
+  "微笑": {
+    "smile": 0.93,
+    "blush": 0.38
+  },
+  "开心": {
+    "smile": 1,
+    "jawOpen": 0.58,
+    "brow": 0.36,
+    "blush": 0.63
+  },
+  "大笑": {
+    "smile": 1,
+    "jawOpen": 1,
+    "blinkL": 1,
+    "blinkR": 1,
+    "blush": 0.95
+  },
+  "害羞": {
+    "brow": 0.33,
+    "tilt": -0.62,
+    "smile": 0.42,
+    "blinkL": 0.36,
+    "blinkR": 0.36,
+    "blush": 0.9,
+    "lookY": -0.6
+  },
+  "脸红": {
+    "blush": 1,
+    "smile": 0.28,
+    "wide": 0.25,
+    "lookX": 0.6
+  },
+  "生气": {
+    "brow": -0.44,
+    "tilt": 1,
+    "pout": 0.64,
+    "blinkR": 0.18,
+    "blinkL": 0.18
+  },
+  "惊讶": {
+    "brow": 1,
+    "jawOpen": 0.76,
+    "round": 0.96,
+    "wide": 1
+  },
+  "疑惑": {
+    "doubt": 1,
+    "tilt": -0.32,
+    "jawOpen": 0.25,
+    "round": 0.88,
+    "lookX": 0.6
+  },
+  "困倦": {
+    "blinkL": 0.76,
+    "blinkR": 0.76,
+    "round": 0.75,
+    "jawOpen": 0.28,
+    "brow": -0.55
+  },
+  "悲伤": {
+    "pout": 0.83,
+    "tilt": -1,
+    "lookY": -0.4,
+    "blinkL": 0.18,
+    "blinkR": 0.18
+  },
+  "调皮": {
+    "smile": 0.85,
+    "doubt": 0.75,
+    "blinkL": 0.36,
+    "blinkR": 0.19,
+    "tilt": 0.46
+  },
+  "眨单眼": {
+    "blinkR": 1,
+    "smile": 0.85,
+    "blush": 0.52
+  },
+  "闭眼": {
+    "blinkR": 1,
+    "blinkL": 1,
+    "smile": 0.18
+  },
+  "嘟嘴": {
+    "pout": 1,
+    "round": 0.46,
+    "blush": 0.72,
+    "tilt": 0.43
+  },
+  "吐舌": {
+    "tongue": 1,
+    "smile": 0.85,
+    "jawOpen": 0.62,
+    "blinkL": 1,
+    "blinkR": 1,
+    "blush": 0.6
+  }
+}

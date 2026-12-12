@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {AnimationMixer,Bone,BufferGeometry,DoubleSide,Float32BufferAttribute,Matrix4,Ray,SkinnedMesh,Vector2,Vector3} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshBVH} from 'three-mesh-bvh'
+import {defaults,takes,expressions as labels,faces} from '../lib/performance'
+import {animator} from '../lib/animator'
+import {positionBack} from '../lib/secondary'
+import {legPoints,type Rotations} from '../lib/kinematics'
+import {unit,cascade,tailPath} from '../lib/rig'
+import {stepTarget} from './gait'
+
+const verbose=process.argv.includes('--detail')
+const poseOnly=process.argv.includes('--sample')
+const simulate=process.argv.includes('--live')
+const identity=new Matrix4()
+const pairings=[
+  ['SilverHair','WingEdge'],['SilverHair','WingMembrane'],['SilverHair','Scales'],
+  ['Scales','WingEdge'],['Scales','WingMembrane'],['Satin','Scales'],['Hands','Satin'],
+  ['Hands','Sleeves'],['Sleeves','Scales'],['Sleeves','WingMembrane'],['Sleeves','WingEdge'],
+] as const
+
+function checkHands(skin:SkinnedMesh){
+  const g=skin.geometry,index=g.index!,weights=g.getAttribute('skinWeight'),joints=g.getAttribute('skinIndex')
+  const parent=Array.from({length:weights.count},(_,i)=>i)
+  const root=(i:number):number=>parent[i]===i?i:(parent[i]=root(parent[i]))
+  const edgeCount=new Map<number,number>()
+  for(let i=0;i<index.count;i++){
+    const a=index.getX(i),b=index.getX(i%3===2?i-2:i+1)
+    parent[root(a)]=root(b)
+    const key=Math.min(a,b)*weights.count+Math.max(a,b)
+    edgeCount.set(key,1+(edgeCount.get(key)??0))
+  }
+  const mask=parent.map(()=>false)
+  for(const s of [-1,1]){
+    const ids=new Set<number>(),digits=new Set<string>()
+    for(let i=0;i<parent.length;i++)for(let j=0;j<4;j++){
+      if(weights.getComponent(i,j)<.001)continue
+      const name=skin.skeleton.bones[joints.getComponent(i,j)].name
+      if(name.startsWith('Tip'+s))digits.add(name)
+      if(name==='Elbow'+s||name==='Hand'+s||['Tip','Phalanx','Digit'].some(k=>name.startsWith(k+s+'_'))){
+        ids.add(root(i));if(name!=='Elbow'+s)mask[i]=true
+      }
+    }
+    assert.equal(digits.size,5,`Finger count: ${s}`)
+    assert.equal(ids.size,1,`Disconnected hand: ${s}`)
+  }
+  for(const [key,count] of edgeCount)if(mask[key%weights.count])assert.equal(count,2,'Open hand seam')
+  return mask
+}
+function probe(mesh:SkinnedMesh,filter?:(id:number)=>boolean){
+  const {geometry}=mesh,source=geometry.getAttribute('position')
+  const p=new Float32BufferAttribute(new Float32Array(source.count*3),3)
+  const active=Array.from({length:source.count},(_,i)=>!filter||filter(i))
+  const tri=geometry.index!,index:number[]=[]
+  for(let i=0;i<tri.count;i+=3){
+    const a=tri.getX(i),b=tri.getX(i+1),c=tri.getX(i+2)
+    if(active[a]&&active[b]&&active[c])index.push(a,b,c)
+  }
+  const geo=new BufferGeometry().setAttribute('position',p).setIndex(index)
+  const out=new Vector3()
+  let tree:MeshBVH
+  return {p,active,get bvh(){return tree},update(){
+    for(let i=0;i<source.count;i++)if(active[i]){
+      mesh.applyBoneTransform(i,out.fromBufferAttribute(source,i)).divideScalar(unit)
+      p.setXYZ(i,out.x,831-out.y,out.z)
+    }
+    if(tree)tree.refit();else tree=new MeshBVH(geo)
+  }}
+}
+async function main(){
+  const data=readFileSync('public/dragon.glb')
+  const {scene,animations}=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'')
+  assert.deepEqual(animations.map(a=>a.name),takes)
+  assert.deepEqual(scene.userData.expressionPresets,Object.fromEntries(labels.map((label,i)=>[label,faces[i]])))
+  const expressions=new Set<string>()
+  scene.traverse(node=>{
+    if(node instanceof SkinnedMesh)for(const k of Object.keys(node.morphTargetDictionary??{}))expressions.add(k)
+  })
+  assert.deepEqual(expressions,new Set(['brow','tilt','doubt','wide','blinkL','blinkR','lookX','lookY','blush','smile','jawOpen','pout','round','tongue']))
+  const mixer=new AnimationMixer(scene),bones:Record<string,Bone>={},q:Rotations={}
+  scene.traverse(obj=>{if(obj instanceof Bone){bones[obj.name]=obj;q[obj.name]=obj.quaternion}})
+  const mesh=(name:string)=>scene.getObjectByName(name) as SkinnedMesh
+  const skin=mesh('Skin'),mask=checkHands(skin)
+  const probes:Record<string,ReturnType<typeof probe>>={Hands:probe(skin,i=>mask[i])}
+  for(const name of new Set(pairings.flat()))if(name!=='Hands')probes[name]=probe(mesh(name))
+  let samples=0,gaitError=0,handMin=Infinity
+  const hits=new Map<string,number>()
+  const ray=new Ray(new Vector3(),new Vector3(0,1,0))
+  const live=simulate?animator(scene,animations,()=>{}):null,cursor=new Vector2()
+  const schedule=live?[0,1,2,0,4,1,3,5,6,7,8,9,10,0]:animations.map((_,i)=>i)
+  for(const id of schedule){
+    const clip=animations[id]
+    if(poseOnly&&!['Idle','Walk','Sit','Run','Bow'].includes(clip.name))continue
+    const action=live?null:mixer.clipAction(clip).reset().play()
+    const factors:Record<string,number>={Walk:4,Run:6,Bow:5,Sit:3,Dance:3}
+    const factor=factors[clip.name]??2
+    const phases=poseOnly?[1/24,.125,5/24,.625,19/24]:Array.from({length:6*factor},(_,i)=>((i/factor+.25)/6)%1)
+    const times=live?[.08,.18,.28,.39,.52,.63,.74,...phases.map(t=>.81+t*clip.duration).sort((a,b)=>a-b)]:phases.map(t=>t*clip.duration)
+    let elapsed=0
+    for(const [i,seconds] of times.entries()){
+      const t=seconds/clip.duration
+      if(live){
+        while(elapsed<seconds-1e-6){
+          const dt=Math.min(1/30,seconds-elapsed)
+          live.update({...defaults,action:id},dt,cursor);elapsed+=dt
+        }
+      }else if(action){action.time=seconds;mixer.update(0)}
+      const blended=!!live&&seconds<.75
+      const lift=bones.Root.position.y/unit,seated=clip.name==='Sit'&&!blended
+      if(!blended&&(clip.name==='Walk'||clip.name==='Run'))for(const s of [-1,1]){
+        const ankle=legPoints(q,s).ankle.addScaledVector(bones.Root.position,1/unit);ankle.y+=486
+        gaitError=Math.max(gaitError,ankle.distanceTo(stepTarget(t,s,clip.name==='Run').at))
+      }
+      const spin=bones.Root.quaternion.clone(),pos=bones.Root.position.clone()
+      bones.Root.quaternion.identity();bones.Root.position.set(0,0,0)
+      const saved=new Map(Object.values(bones).map(b=>[b,b.quaternion.clone()]))
+      for(const folded of live?[false]:[false,true]){
+        if(folded)positionBack(q,{lift,sit:Number(seated),flap:Math.sin(i*2.4),fold:1,curl:1,tail:tailPath.map((_,j)=>j*1.9*Math.sin(i-j*.54)),hair:cascade.map((_,j)=>j*2*Math.sin(i-j*.5))})
+        scene.updateMatrixWorld(true)
+        for(const probe of Object.values(probes))probe.update()
+        samples++
+        for(const [a,b] of pairings){
+          let n=0,lo=Infinity,hi=-Infinity,first=''
+          probes[a].bvh.bvhcast(probes[b].bvh,identity,{intersectsTriangles(tri,other){
+            if(!tri.intersectsTriangle(other))return false
+            const {x,y,z}=other.a
+            // The opening where the tail joins the waist is an intentional shared volume.
+            if(a==='Satin'&&b==='Scales'&&y<407&&Math.abs(x)<88)return false
+            if(n===0)first=`${x.toFixed()},${y.toFixed()},${z.toFixed()}`
+            n++;lo=Math.min(lo,y);hi=Math.max(hi,y);return false
+          }})
+          const key=a+'/'+b
+          if(n){
+            hits.set(key,(hits.get(key)||0)+1)
+            if(verbose)console.info(`${clip.name} ${t.toFixed(3)} ${folded?'fold':'open'} ${key} ${n} pairs @ ${first} y=${lo.toFixed()}…${hi.toFixed()}`)
+          }
+        }
+        if(seated&&!folded){
+          const {p,active}=probes.Hands
+          let summary=''
+          for(const s of [-1,1]){
+            let min=Infinity,max=-Infinity
+            for(let j=0;j<p.count;j++)if(active[j]&&p.getX(j)*s>0&&p.getZ(j)>99){
+              ray.origin.set(p.getX(j),270,p.getZ(j))
+              const hit=probes.Satin.bvh.raycastFirst(ray,DoubleSide,0,107)
+              if(!hit)continue
+              const gap=hit.point.y-p.getY(j)
+              min=Math.min(min,gap);max=Math.max(max,gap)
+            }
+            assert(min>0&&min*unit<.006,`Seated hand ${s} out of contact range: ${min*unit} m`)
+            handMin=Math.min(handMin,min)
+            summary+=` ${s}: ${min.toFixed(2)}…${max.toFixed(2)}`
+          }
+          if(verbose)console.info('Hand clearance in model units',summary)
+        }
+      }
+      saved.forEach((quat,b)=>b.quaternion.copy(quat))
+      bones.Root.quaternion.copy(spin);bones.Root.position.copy(pos)
+    }
+    action?.stop()
+  }
+  const result={mode:live?'runtime':'clips',joints:Object.keys(bones).length,continuousHands:2,samples,checkedPairs:pairings,gaitErrorMm:Number((1000*unit*gaitError).toFixed(2)),minSeatedClearanceMm:Number((1000*unit*handMin).toFixed(2)),intersectingSamples:Object.fromEntries(hits)}
+  console.info(process.argv.includes('--json')?JSON.stringify(result):result)
+  assert(gaitError*unit<.001,'Ankle trajectory deviates from foot targets by at least 1 mm')
+  assert.equal(hits.size,0,'Check intersections using --detail')
+  live?.dispose();mixer.uncacheRoot(scene)
+}
+main().catch(e=>{console.error(e);process.exitCode=1})
