@@ -18,6 +18,8 @@ const pairings=[
   ['SilverHair','WingEdge'],['SilverHair','WingMembrane'],['SilverHair','Scales'],
   ['Scales','WingEdge'],['Scales','WingMembrane'],['Satin','Scales'],['Hands','Satin'],
   ['Hands','Sleeves'],['Sleeves','Scales'],['Sleeves','WingMembrane'],['Sleeves','WingEdge'],
+  ['Hands','Ruffles'],['Ruffles','Scales'],['Ruffles','WingEdge'],['Ruffles','WingMembrane'],
+  ['Knees','Satin'],['Knees','Lining'],['Knees','Ruffles'],['Hands','Lining'],
 ] as const
 
 function checkHands(skin:SkinnedMesh){
@@ -47,6 +49,31 @@ function checkHands(skin:SkinnedMesh){
   }
   for(const [key,count] of edgeCount)if(mask[key%weights.count])assert.equal(count,2,'Open hand seam')
   return mask
+}
+function checkSleeves(mesh:SkinnedMesh){
+  const g=mesh.geometry,index=g.index!,pos=g.getAttribute('position')
+  const weights=g.getAttribute('skinWeight'),joints=g.getAttribute('skinIndex')
+  const parent=Array.from({length:pos.count},(_,i)=>i)
+  const root=(i:number):number=>i===parent[i]?i:(parent[i]=root(parent[i]))
+  for(let i=0;i<index.count;i+=3){
+    const a=root(index.getX(i))
+    parent[root(index.getX(i+1))]=a
+    parent[root(index.getX(i+2))]=a
+  }
+  assert.equal(new Set(parent.map(root)).size,2,'Each robe sleeve should be one connected surface')
+  for(const s of [-1,1]){
+    const supports=new Set<string>(),parts=new Set<number>()
+    for(let i=0;i<pos.count;i++)if(pos.getX(i)*s>0){
+      parts.add(root(i))
+      for(let j=0;j<4;j++)if(weights.getComponent(i,j)>0){
+        const name=mesh.skeleton.bones[joints.getComponent(i,j)].name
+        assert(name==='Arm'+s||name==='Elbow'+s||name.startsWith('Drape'+s+'_'),'Unsupported sleeve attachment: '+name)
+        supports.add(name)
+      }
+    }
+    assert.equal(parts.size,1,'Detached drape: '+s)
+    assert(supports.has('Arm'+s)&&supports.has('Elbow'+s)&&supports.has('Drape'+s+'_5'))
+  }
 }
 function probe(mesh:SkinnedMesh,filter?:(id:number)=>boolean){
   const {geometry}=mesh,source=geometry.getAttribute('position')
@@ -82,8 +109,29 @@ async function main(){
   scene.traverse(obj=>{if(obj instanceof Bone){bones[obj.name]=obj;q[obj.name]=obj.quaternion}})
   const mesh=(name:string)=>scene.getObjectByName(name) as SkinnedMesh
   const skin=mesh('Skin'),mask=checkHands(skin)
-  const probes:Record<string,ReturnType<typeof probe>>={Hands:probe(skin,i=>mask[i])}
-  for(const name of new Set(pairings.flat()))if(name!=='Hands')probes[name]=probe(mesh(name))
+  checkSleeves(mesh('Sleeves'))
+  let backDepth=0,waistDepth=0
+  for(const name of ['Skin','Bodice']){
+    const back=mesh(name).geometry.getAttribute('position')
+    for(let i=0;i<back.count;i++){
+      const y=831-back.getY(i)/unit,d=-back.getZ(i)/unit
+      if(y>=185&&y<=255)backDepth=Math.max(backDepth,d)
+      if(Math.abs(back.getX(i)/unit)>8||d<=0)continue
+      if(y>178&&y<258)assert.equal(name,'Skin','Fabric covers the open back')
+      if(y>267&&y<274)waistDepth=Math.max(waistDepth,d)
+    }
+  }
+  assert(waistDepth>20&&waistDepth<backDepth-4,'Lumbar contour missing')
+  assert(backDepth>25&&backDepth<33,`Upper back outside its profile: ${backDepth}`)
+  const rest=skin.geometry.getAttribute('position')
+  const probes:Record<string,ReturnType<typeof probe>>={
+    Hands:probe(skin,i=>mask[i]),
+    Knees:probe(skin,i=>{
+      const y=831-rest.getY(i)/unit
+      return y>=384&&y<=740
+    }),
+  }
+  for(const name of new Set(pairings.flat()))if(!probes[name])probes[name]=probe(mesh(name))
   let samples=0,gaitError=0,handMin=Infinity
   const hits=new Map<string,number>()
   const ray=new Ray(new Vector3(),new Vector3(0,1,0))
@@ -91,7 +139,7 @@ async function main(){
   const schedule=live?[0,1,2,0,4,1,3,5,6,7,8,9,10,0]:animations.map((_,i)=>i)
   for(const id of schedule){
     const clip=animations[id]
-    if(poseOnly&&!['Idle','Walk','Sit','Run','Bow'].includes(clip.name))continue
+    if(poseOnly&&!['Idle','Walk','Sit','Run','Bow','Dance'].includes(clip.name))continue
     const action=live?null:mixer.clipAction(clip).reset().play()
     const factors:Record<string,number>={Walk:4,Run:6,Bow:5,Sit:3,Dance:3}
     const factor=factors[clip.name]??2
@@ -160,7 +208,7 @@ async function main(){
     }
     action?.stop()
   }
-  const result={mode:live?'runtime':'clips',joints:Object.keys(bones).length,continuousHands:2,samples,checkedPairs:pairings,gaitErrorMm:Number((1000*unit*gaitError).toFixed(2)),minSeatedClearanceMm:Number((1000*unit*handMin).toFixed(2)),intersectingSamples:Object.fromEntries(hits)}
+  const result={mode:live?'runtime':'clips',joints:Object.keys(bones).length,continuousHands:2,continuousSleeves:2,lowerBackDepthMm:Number((waistDepth*unit*1000).toFixed(2)),upperBackDepthMm:Number((backDepth*unit*1000).toFixed(2)),samples,checkedPairs:pairings,gaitErrorMm:Number((1000*unit*gaitError).toFixed(2)),minSeatedClearanceMm:Number((1000*unit*handMin).toFixed(2)),intersectingSamples:Object.fromEntries(hits)}
   console.info(process.argv.includes('--json')?JSON.stringify(result):result)
   assert(gaitError*unit<.001,'Ankle trajectory deviates from foot targets by at least 1 mm')
   assert.equal(hits.size,0,'Check intersections using --detail')

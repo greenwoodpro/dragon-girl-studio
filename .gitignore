@@ -14,3 +14,6 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+
+# v0 导出的工程压缩包（体积大，且可由 pnpm release 重新生成）
+dragon-source.zip

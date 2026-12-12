@@ -1,11 +1,11 @@
 {
   "model": "public/dragon.glb",
-  "sha256": "8804157fd52405fb480399782a344e0258fcf5ebcba7516027bdca55d8029ea0",
-  "bytes": 13376928,
-  "vertices": 217104,
-  "triangles": 412320,
-  "joints": 172,
-  "materials": 23,
+  "sha256": "84075218af97ff8ab20b65b524935815879a723f01d7e4ee9c554cc3857bba33",
+  "bytes": 19003888,
+  "vertices": 310171,
+  "triangles": 585544,
+  "joints": 186,
+  "materials": 24,
   "actions": [
     "Idle",
     "Walk",
@@ -64,8 +64,11 @@
   },
   "clips": {
     "mode": "clips",
-    "joints": 172,
+    "joints": 186,
     "continuousHands": 2,
+    "continuousSleeves": 2,
+    "lowerBackDepthMm": 50.68,
+    "upperBackDepthMm": 69.17,
     "samples": 396,
     "checkedPairs": [
       [
@@ -111,16 +114,51 @@
       [
         "Sleeves",
         "WingEdge"
+      ],
+      [
+        "Hands",
+        "Ruffles"
+      ],
+      [
+        "Ruffles",
+        "Scales"
+      ],
+      [
+        "Ruffles",
+        "WingEdge"
+      ],
+      [
+        "Ruffles",
+        "WingMembrane"
+      ],
+      [
+        "Knees",
+        "Satin"
+      ],
+      [
+        "Knees",
+        "Lining"
+      ],
+      [
+        "Knees",
+        "Ruffles"
+      ],
+      [
+        "Hands",
+        "Lining"
       ]
     ],
     "gaitErrorMm": 0.51,
-    "minSeatedClearanceMm": 2.64,
+    "minSeatedClearanceMm": 0.61,
     "intersectingSamples": {}
   },
   "runtime": {
     "mode": "runtime",
-    "joints": 172,
+    "joints": 186,
     "continuousHands": 2,
+    "continuousSleeves": 2,
+    "lowerBackDepthMm": 50.68,
+    "upperBackDepthMm": 69.17,
     "samples": 344,
     "checkedPairs": [
       [
@@ -166,10 +204,42 @@
       [
         "Sleeves",
         "WingEdge"
+      ],
+      [
+        "Hands",
+        "Ruffles"
+      ],
+      [
+        "Ruffles",
+        "Scales"
+      ],
+      [
+        "Ruffles",
+        "WingEdge"
+      ],
+      [
+        "Ruffles",
+        "WingMembrane"
+      ],
+      [
+        "Knees",
+        "Satin"
+      ],
+      [
+        "Knees",
+        "Lining"
+      ],
+      [
+        "Knees",
+        "Ruffles"
+      ],
+      [
+        "Hands",
+        "Lining"
       ]
     ],
     "gaitErrorMm": 0.36,
-    "minSeatedClearanceMm": 2.64,
+    "minSeatedClearanceMm": 0.62,
     "intersectingSamples": {}
   },
   "scope": "抽检所列部件对，排除腰部与尾根的设计连接区。非逐帧穷举，未覆盖任意手动关节组合。"

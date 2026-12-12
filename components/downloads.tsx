@@ -34,9 +34,20 @@ export function Downloads({ sizes, offline }: { sizes: ResourceSizes; offline: b
   const description = offline ? '当前为离线交互版，可另存内嵌的 GLB 模型。' : complete ? '工程包已含模型与离线成品，无需重复下载。' : '可单独保存离线成品或角色模型。'
   return (
     <Dialog>
-      <DialogTrigger className="download-button">
-        <Download size={18} aria-hidden="true" />下载资源<ChevronDown size={16} aria-hidden="true" />
-      </DialogTrigger>
+      {complete ? (
+        <div className="archive-tools" role="group" aria-label="工程下载与说明">
+          <a className="download-button" href={asset('/dragon-source.zip')} download="dragon-source.zip" title="下载源码、素材、GLB 与离线版（ZIP）">
+            <Download size={18} aria-hidden="true" />工程文件下载
+          </a>
+          <DialogTrigger className="other-files" aria-label="其他下载与说明" title="其他下载与说明">
+            <ChevronDown size={16} aria-hidden="true" />
+          </DialogTrigger>
+        </div>
+      ) : (
+        <DialogTrigger className="download-button">
+          <Download size={18} aria-hidden="true" />下载资源<ChevronDown size={16} aria-hidden="true" />
+        </DialogTrigger>
+      )}
       <DialogContent className="download-dialog sm:max-w-md">
         <DialogHeader>
           <DialogTitle>GPT 龙娘 · 下载资源</DialogTitle>

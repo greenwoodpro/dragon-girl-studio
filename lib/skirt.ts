@@ -23,6 +23,14 @@ function kneeEnvelope(q:Rotations,s:number){
 }
 export function pattern(q:Rotations,height:number,seated:number,phase:number,activity:number){
   const left=kneeEnvelope(q,-1),right=kneeEnvelope(q,1),p:Offsets={}
+  const outerLeft = MathUtils.smoothstep(left(558).width, 25, 54)
+  const outerRight = MathUtils.smoothstep(right(558).width, 25, 54)
+  // A folded shin can be almost horizontal: the heel passes behind a row near knee height.
+  const rearKick = (leg: ReturnType<typeof kneeEnvelope>) => {
+    const ankle = leg(756)
+    return MathUtils.smoothstep(-ankle.z, 70, 129) * MathUtils.smoothstep(ankle.lift, 25, 128)
+  }
+  const kick = max(rearKick(left), rearKick(right))
   for(let row=1;row<skirtRows.length;row++){
     const y=skirtRows[row],l=left(y),r=right(y),k=row/8
     const maxZ=max(l.z,r.z,0),minZ=min(l.z,r.z,0)
@@ -35,10 +43,13 @@ export function pattern(q:Rotations,height:number,seated:number,phase:number,act
       const same=front>0?max(0,leg.z):min(0,leg.z)
       const zFollow=center?arc:lerp(same,arc,.58)
       const freeDepth=23+111*k**3
-      const behind=min(0,zFollow+freeDepth)*.9+min(0,zFollow)*.12
-      const along=abs(front)<.01?(maxZ+minZ)*.26:front<0?behind:zFollow*(1-.21*k*k)
+      const outer = (side>0 ? outerRight : outerLeft) * MathUtils.smoothstep(y, 339, 396) * (1 - MathUtils.smoothstep(y, 570, 710))
+      const kneeRoom = MathUtils.smoothstep(-minZ, 32, 90) * (row < 7 ? 12 : 5) + kick * max(0, 56 - abs(y-627)*.32)
+      const thighRoom = MathUtils.smoothstep(maxZ, 9, 35) * (row <= 3 ? 14 : 5) + (center ? 0 : 7*outer)
+      const behind=min(0,zFollow+freeDepth)*.9+min(0,zFollow)*.12-kneeRoom
+      const along=abs(front)<.01?(maxZ+minZ)*.26:front<0?behind:zFollow*(1-.21*k*k)+thighRoom
       const lift=lerp(leg.lift,max(other.lift,leg.lift),center?1:.56)
-      const splay=leg.width*.78+min(23,(maxZ-minZ)*.093)
+      const splay=leg.width*.78+min(23,(maxZ-minZ)*.093)+outer*18+(row<=3 ? .29*thighRoom : 0)
       const drift=wind*(5.6*sin(phase-2.7*k)+4*sin(2*a-phase*2+k))
       let dx=side*splay+drift,dz=along+wind*(3*cos(a+phase)-7)
       let dy=-lift*(front>.05?.92:.64)-abs(drift)*.37

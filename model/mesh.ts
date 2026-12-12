@@ -94,7 +94,7 @@ export function jewel([x,y,z]:P,r:number,w:Bind,length=1.56){
 Object.assign(globalThis,{DOMParser})
 const symbol=new SVGLoader().parse(readFileSync('public/knot.svg','utf8')).paths[0].toShapes()
 const emblem=new ExtrudeGeometry(symbol,{depth:20,bevelSegments:1,bevelThickness:4,bevelSize:3,curveSegments:3}).getAttribute('position')
-export function knot(p:P,r:number,w:Bind,theta=0,tilt=0){
+export function knot(p:P,r:number,w:Bind,theta=0,tilt=0,fit?:(x:number,y:number,depth:number)=>[P,Bind]){
   const name='Insignia'
   const reuse=new Map<string,number>()
   const triangle:number[]=[]
@@ -102,8 +102,13 @@ export function knot(p:P,r:number,w:Bind,theta=0,tilt=0){
     const x=(emblem.getX(i)-357.837)*r/177.34,y=(emblem.getY(i)-357.837)*r/177.34,z=emblem.getZ(i)*r/177.34
     const h=y*cos(tilt)-z*sin(tilt),d=z*cos(tilt)+y*sin(tilt)
     const key=[x,y,z].join('/')
-    const n=reuse.get(key)??put(name,[[p[0]+x*cos(theta)+d*sin(theta),p[1]+h,p[2]+d*cos(theta)-x*sin(theta)],z>r*.12?0xfffbff:z>r*.1?0x88769f:0x594467,w])
-    reuse.set(key,n);triangle.push(n)
+    let n=reuse.get(key)
+    if(n===undefined){
+      const [point,bind]=fit?.(x,y,z)??[[p[0]+x*cos(theta)+d*sin(theta),p[1]+h,p[2]+d*cos(theta)-x*sin(theta)] as P,w]
+      n=put(name,[point,z>r*.12?0xfffbff:z>r*.1?0x88769f:0x594467,bind])
+      reuse.set(key,n)
+    }
+    triangle.push(n)
     if(i%3===2){groups.get(name)!.tri.push(...triangle);triangle.length=0}
   }
 }

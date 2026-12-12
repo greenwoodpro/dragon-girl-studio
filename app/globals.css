@@ -172,4 +172,11 @@
   .face-options{margin:0 0 0 16px;min-width:215px}.control-list{min-height:0}.control-list .section-title{display:flex}.control-list>*{margin-block:9px}
 }
 @media(max-width:370px){.studio{--pad:9px}.download-button{padding-inline:8px}.brand h1{font-size:18px}.tools{gap:4px}}
+.archive-tools{display:flex;align-items:center;white-space:nowrap;border-radius:99px;box-shadow:0 5px 16px var(--brand-shadow);background:var(--primary);color:var(--card)}
+.archive-tools .download-button{box-shadow:none;border-radius:99px 0 0 99px;padding-right:14px}
+.other-files{display:grid;place-items:center;width:38px;height:var(--bar);border-radius:0 99px 99px 0;border-left:1px solid color-mix(in srgb,var(--card) 32%,transparent)}
+.other-files:hover,.other-files[aria-expanded=true]{background:color-mix(in srgb,var(--primary) 88%,var(--foreground));color:var(--card)}
+@media(max-width:760px){.archive-tools .download-button{padding-right:8px}.other-files{width:30px}}
+@media(max-width:375px){.brand .mark{display:none}.archive-tools .download-button{padding-inline:9px}.tools{gap:4px}}
+@media(max-width:330px){.archive-tools .download-button svg{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::after{transition:none!important}}

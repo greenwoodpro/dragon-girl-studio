@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Studio } from '@/components/studio'
-import { resources, type ResourceSizes } from '@/lib/assets'
+import { edition, resources, type ResourceSizes } from '@/lib/assets'
 
 export default function Page() {
   const sizes: ResourceSizes = {}
@@ -9,5 +9,5 @@ export default function Page() {
     const entry = statSync(join(process.cwd(), 'public', file), { throwIfNoEntry: false })
     if (entry?.isFile()) sizes[file] = entry.size
   }
-  return <Studio sizes={sizes} />
+  return <Studio key={edition} sizes={sizes} />
 }

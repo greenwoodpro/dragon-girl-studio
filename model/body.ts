@@ -4,19 +4,43 @@ const flesh=0xffe3d7, ivory=0xfffbff, metal=0xae9bc6
 export const torso=(_:number,[,y]:P):Bind=>y<264?['Spine','Chest',smooth(264,213,y)]:['Hips','Spine',smooth(326,264,y)]
 export function body(){
   joint('Root','',[0,831,0]);joint('Hips','Root',[0,345,0]);joint('Spine','Hips',[0,276,0]);joint('Chest','Spine',[0,215,0]);joint('Neck','Chest',[0,164,0])
-  lock('Skin',[[0,113,0,16],[0,143,0,14,17],[0,160,0,20,22],[0,172,0,49,29],[0,187,-1,57,34],[0,206,-1,45,34],[0,234,1,37,29],[0,267,2,28]],(a,v)=>mix(0xebadaf,flesh,.5+.36*cos(a)+.13*sin(v*32)),(_,p)=>['Chest','Neck',smooth(176,125,p[1])],{u:44})
-  const profile=spline([[19,22,153],[23,24,167],[42,39,191],[47.5,47,209],[47,49,223],[41,39,239],[34.5,34,263],[33,32,280],[41,37,303],[51.5,42,324],[56,46,349],[53,42,371],[31,23,385]])
+  lock('Skin',[[0,113,0,16],[0,140,0,14.6,17],[0,154,0,17.8,21]],(a,v)=>mix(0xe7a8ac,flesh,.62+.24*cos(a)-.15*v),(_,p)=>['Chest','Neck',smooth(169,131,p[1])],{u:48})
+  const profile=spline([[18,22,153],[25,27,166],[44,46,190],[47,63,206],[46.8,66,222],[40,53,236],[35,44,252],[33.6,42,276],[40,42,299],[50,45,322],[56,46,349],[53,42,371],[31,23,385]])
+  const back = spline([21,24,29.4,31,30,28,25,23.5,30,39,44,40,22].map(d => [d,0,0]))
+  const bell=(d:number,r:number)=>exp(-((d/r)**2))
+  const plunge=7/12
+  // Both sides of the halter share the same seam and weights, even in a bow.
+  const cut=(v:number)=>.34+1.01*smooth(.028,.29,v)+.31*smooth(.26,.416,v)
+    +(PI-1.66)*Math.min(1,Math.max(0,(v-.395)/(plunge-.395)))**1.37
   const pos=(a:number,v:number):P=>{
-    const [r,d,y]=profile(v),x=sin(a)*r,z=d*cos(a),curve=exp(-(((y-217)/21)**2))
-    const form=z>0?curve*(12-((abs(x)-21)/8)**2)+smooth(245,212,y)*4:-4*curve
-    const dart=1+.011*sin(10*a+y*.07)+.008*cos(14*a-y*.09)
-    return [x*dart,y,z*dart+form]
+    const [r,d,y]=profile(v),c=cos(a)
+    const shoulder=bell(y-177,11)*smooth(.48,.94,abs(sin(a)))
+    const x=sin(a)*(r+14.5*shoulder)
+    const cup=bell(y-216,18.4),waist=bell(y-262,24)
+    const support=4.7*bell(abs(x)-17,13)-1.05*bell(x,6.5)
+    const stretch=(.48*sin(a*12-.072*y)+.34*cos(a*17+.14*y))*(.22+.78*waist)
+    const front=c*d+(cup*support+stretch)*smooth(.02,.66,c)
+    const blades=bell(y-206,23)*bell(abs(x)-19,10)
+    const groove=(1.13*bell(x,6.1)-1.18*blades)*smooth(-.21,-.79,c)
+    const rear=c*back(v)[0]+groove
+    const z=lerp(rear,front,smooth(-.19,.34,c))
+    return [x,y,z]
   }
-  surface('Bodice',76,62,(u,v)=>{
-    const a=tau*u,p=pos(a,v)
-    const col=mix(0xb8a9d8,ivory,.76+.17*cos(a)+.08*sin(v*49+a*3)-.32*exp(-(((p[1]-239)/6)**2)))
+  surface('Bodice',88,120,(u,v)=>{
+    const a=(2*u-1)*cut(v),p=pos(a,v),y=p[1]
+    const under=bell(y-237+2.5*cos(6*a),5.7)*smooth(.02,.68,cos(a))
+    const tension=.051*sin(y*.43-6*abs(a))+.043*cos(10*a+.06*y)
+    const col=mix(0xb09fca,ivory,.83+.115*cos(a)+tension-.29*under-.13*bell(y-231,9))
     return [p,col,torso(v,p)]
-  },true)
+  })
+  surface('Skin',76,70,(u,t)=>{
+    const v=t*plunge,a=lerp(cut(v),tau-cut(v),u),p=pos(a,v)
+    const [x,y]=p,spine=bell(x,4.8)*bell(y-222,54)
+    const scapula=bell(abs(x)-20,8)*bell(y-213,23)
+    const hem=bell((PI-cut(v))*(1-abs(2*u-1)),.12)
+    const tone=.88-.26*spine-.18*scapula-.22*hem-.36*bell(y-160,13)+.083*cos(a*3)
+    return [p,mix(0xe3a1a9,0xffe6db,tone),torso(v,p)]
+  })
   lock('Satin',[[0,143,1,19,23],[0,150,1,18,23],[0,162,1,22,27],[0,166,1,24,29]],0xddd5ec,'Neck',{u:32})
   for(const y of [144,163])lock('Filigree',[[0,y,1,y===144?20:24,y===144?24:28],[0,y+2.4,1,y===144?20:25,y===144?24:29]],metal,'Neck',{u:36})
   for(let i=0;i<9;i++){
@@ -37,12 +61,27 @@ export function body(){
         cord('Lace',ribbon,.895,0xb7a5cf,torso,5,rows*8)
       }
     }
-    const path:P[]=[]
-    for(let n=0;n<25;n++){
-      const k=n/24,p=pos(s*(.1+k*1.19),.07+.21*k);p[2]+=1.8;path.push(p)
-      if(n%2===0)bead(p,1.85,'Chest')
+    const edge=(v:number,offset=0):P=>{
+      const a=s*(cut(v)-offset),p=pos(a,v)
+      p[0]+=.91*sin(a);p[2]+=1.14*cos(a)
+      return p
     }
-    cord('Filigree',path,1.56,metal,'Chest')
+    const path=Array.from({length:71},(_,n)=>edge(plunge*n/70))
+    cord('Filigree',path,1.21,0x9985ae,torso,8,106)
+    cord('Lace',path.map((_,n)=>edge(plunge*n/70,.093)),.69,0xe1d6ed,torso,6,95)
+    let dist=0
+    path.forEach((p,n)=>{
+      if(n>0)dist+=Math.hypot(...p.map((k,i)=>k-path[n-1][i]))
+      if(dist>5.25){bead(p,1.52,torso(0,p),ivory);dist=0}
+    })
+    const chain:P[]=[]
+    for(let i=0;i<=23;i++){
+      const k=i/23,a=s*(PI-1.04*k),p=pos(a,plunge+.17*k)
+      p[0]+=2*sin(a);p[2]+=2*cos(a)
+      chain.push(p)
+      if(i===0&&s===1||i===13)jewel(p,i===0?4.4:2.8,torso(0,p),1.33)
+    }
+    cord('Filigree',chain,1.02,metal,torso)
     const panel:P[]=[]
     for(let n=0;n<25;n++){
       const k=n/24,p=pos(s*(1-.38*k),.42+.32*k);p[2]+=1.44;panel.push(p)

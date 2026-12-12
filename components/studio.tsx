@@ -10,16 +10,16 @@ import type { startStage } from '@/lib/stage'
 
 function Viewbar({state,update}:{state:Settings;update:Update}){
   function view(name:string,closeup=false){update({view:name,closeup,shot:state.shot+1})}
-  return <nav className="viewbar" aria-label="镜头视角">
-    <div className="views glass">{['正面','侧面','背面'].map((name,i)=><button key={name} type="button" aria-pressed={state.view===name&&!state.closeup} onClick={()=>view(name)}>
+  return <nav className="viewbar" aria-label="角色朝向与取景">
+    <div className="views glass">{['正面','侧面','背面'].map((name,i)=><button key={name} type="button" aria-pressed={state.view===name} onClick={()=>view(name,state.closeup)}>
       <span aria-hidden="true" className={`cube cube-${i}`}><span/><span/><span/></span>{name}
     </button>)}</div>
-    <button type="button" aria-label={state.closeup?'查看全身':'面部特写'} title={state.closeup?'查看全身':'面部特写'} className="circle glass" aria-pressed={state.closeup} onClick={()=>view('正面',!state.closeup)}>{state.closeup?<Scan/>:<ScanFace/>}</button>
+    <button type="button" aria-label={state.closeup?'查看全身':'面部特写'} title={state.closeup?'查看全身':'面部特写'} className="circle glass" aria-pressed={state.closeup} onClick={()=>view(state.view,!state.closeup)}>{state.closeup?<Scan/>:<ScanFace/>}</button>
     <button type="button" className="circle glass" aria-label="重置视角" title="重置视角" onClick={()=>view('正面')}><RotateCcw/></button>
   </nav>
 }
 function Tips(){
-  return <div className="tips" aria-label="操作提示"><span><Mouse/>左键旋转</span><i/><span><MousePointer2/>滚轮缩放</span><i/><span><Move/>右键平移</span></div>
+  return <div className="tips" aria-label="操作提示"><span><Mouse/>拖动角色转身</span><i/><span><MousePointer2/>滚轮缩放</span><i/><span><Move/>右键平移</span></div>
 }
 export function Studio({sizes,offline=false}:{sizes:ResourceSizes;offline?:boolean}){
   const [state,setState]=useState(defaults),latest=useRef(defaults)
@@ -44,7 +44,7 @@ export function Studio({sizes,offline=false}:{sizes:ResourceSizes;offline?:boole
   }
   return <main className="studio" data-full={immersive} style={{backgroundImage:`url('${asset('/sky.webp')}')`}}>
     <div className="viewport">
-      <canvas ref={ref} tabIndex={0} aria-label="GPT 龙娘三维角色。拖动旋转，滚轮缩放，右键平移。键盘左右键旋转，加减号缩放，回车互动。" data-ready={status==='ready'}/>
+      <canvas ref={ref} tabIndex={0} aria-label="GPT 龙娘三维角色。水平拖动让角色转身，滚轮缩放，右键平移。键盘左右键转身，加减号缩放，回车互动。" data-ready={status==='ready'}/>
       {status!=='ready'&&<div className="notice glass" role="status">{status==='loading'?<><LoaderCircle className="animate-spin"/>正在加载龙娘</>:<><span>未能启动 3D 预览，请检查 WebGL 2 支持。</span><button type="button" className="link" onClick={()=>{ready('loading');reset(n=>n+1)}}>重试</button></>}</div>}
       {!state.closeup&&<Tips/>}
     </div>

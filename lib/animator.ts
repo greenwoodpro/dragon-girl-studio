@@ -35,15 +35,22 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
   const morph:Record<string,number>={}
   facial.forEach(node=>Object.keys(node.morphTargetDictionary!).forEach(k=>morph[k]=0))
   let time=0,nextBlink=3.7,voice:VoiceFrame|null=null
-  let previousLift=0,previousAngle=0,previousArm=0,wind=0,turn=0,impulse=0
+  let previousLift=0,previousAngle=0,wind=0,turn=0
   const lipSync=(frame:VoiceFrame|null)=>{voice=frame}
   function offset(key:string,x:number,y:number,z:number){
     q[key].multiply(additive.setFromEuler(angles.set(x,y,z)))
   }
-  function update(state:Settings,dt:number,cursor:T.Vector2){
+  const up=new T.Vector3(0,1,0)
+  function update(state:Settings,dt:number,cursor:T.Vector2,facing=0){
     const delta=state.playing?dt*state.speed:0
     time+=delta
     const blending=player.update(state,delta)
+    // Apply the inspection heading after the mixer so the Turn clip keeps its own footwork.
+    if(facing){
+      additive.setFromAxisAngle(up,facing)
+      q.Root.premultiply(additive)
+      bones.Root.position.applyQuaternion(additive)
+    }
     const seated=T.MathUtils.clamp((bones.Seat.scale.x-.00001)/.99999,0,1)
     const pose=state.pose
     const custom=(key:string)=>spring.move(key,pose[key]||0,dt,23,.95)
@@ -51,13 +58,11 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
     offset('Spine',0,0,custom('body')*.53)
     const head=bones.Head.rotation
     const lift=bones.Root.position.y,yaw=angles.setFromQuaternion(q.Root,'YXZ').y+head.y
-    const arm=bones['Arm-1'].rotation.z
     if(delta>0){
       wind=T.MathUtils.clamp((lift-previousLift)/delta,-.72,.72)
       const diff=yaw-previousAngle
       turn=T.MathUtils.clamp(Math.atan2(Math.sin(diff),Math.cos(diff))/delta,-2,2)
-      impulse=T.MathUtils.clamp((arm-previousArm)/delta,-2,2)
-      previousArm=arm;previousLift=lift;previousAngle=yaw
+      previousLift=lift;previousAngle=yaw
     }
     const step=state.action===1||state.action===2
     const move=state.action===2?1.67:step?1.35:1
@@ -79,17 +84,17 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
       hair:cascade.map((_,i)=>spring.move('locks'+i,hair*i*(1.24*Math.sin(time*1.93-i*.63)*move+.64*turn+.53*wind-.67*head.y),delta,12-i,.66)),
       tail:tailPath.map((_,i)=>spring.move('tail'+i,Number(state.tail)*i*(1.71*Math.sin(time*1.58-i*.434)-.87*turn),delta,8-i*.26,.72)),
     })
-    positionSleeves(q,seated,Number(step))
+    positionSleeves(q,seated,Number(step),(s,i,origin)=>{
+      const k=i/6,scale=cloth*k*(1-.61*seated),id='fall'+s+'_'+i
+      const lag=(axis:'x'|'z')=>T.MathUtils.clamp(spring.move(id+axis,origin[axis],delta,19-11*k,.69)-origin[axis],-38,38)
+      const twist=spring.move(id+'twist',s*turn*6+wind*5,delta,13-7*k,.63)
+      return [scale*(lag('x')*.69+2.7*Math.sin(1.83*time-k*3+s)),scale*(lag('z')*.82+twist)]
+    })
     for(const s of [-1,1]){
-      for(let i=0;i<6;i++){
+      for(let i=0;i<3;i++){
         const t=time*1.88-i*.56+s*.86
-        if(i<3){
-          const d=spring.move('fringe'+s+i,hair*(.021*Math.sin(t)*move+.032*wind+.017*turn),delta,10-i,.61)
-          offset('Fringe'+s+'_'+i,d-head.x*.22,d-head.y*.19,d*.72)
-        }
-        const flow=cloth*(.024*Math.sin(t+.71)*move+.047*wind+.023*impulse)*(1-.59*seated)
-        const billow=spring.move('Drape'+s+i,flow,delta,11-i,.61)
-        offset('Drape'+s+'_'+i,-billow,billow,s*billow*.64)
+        const d=spring.move('fringe'+s+i,hair*(.021*Math.sin(t)*move+.032*wind+.017*turn),delta,10-i,.61)
+        offset('Fringe'+s+'_'+i,d-head.x*.22,d-head.y*.19,d*.72)
       }
     }
     const fit=adjustLeg||blending?pattern(q,lift/unit,seated,time,move*.48):null

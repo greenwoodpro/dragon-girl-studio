@@ -8,7 +8,7 @@ function wing(s:number){
   const bind=(x:number):[string,string,number]=>[w,tip,smooth(75,111,x)]
   const apex=wingKnuckle(1)
   const ribs:P[][]=[
-    [[26,230,-26],[45,240,-55],[70,231,-82],apex],
+    [[25,230,-19],[45,240,-55],[70,231,-82],apex],
     [[43,278,-45],[57,249,-66],[77,225,-84],apex],
     [[87,288,-92],[80,254,-94],[82,222,-96],apex],
     [[140,315,-130],[125,267,-132],[105,224,-116],apex],
@@ -32,7 +32,7 @@ function wing(s:number){
     lock('WingEdge',r.map(([x,y,z],i)=>[x*s,y,z,i===0&&j!==0?.25:outer?2.6+i*1.25:1.04+i*.57]),(a,t)=>mix(0x9886b5,ivory,.65+.26*cos(a)+.08*t),(_,p)=>bind(abs(p[0])),{u:14,v:32})
   })
   lock('WingEdge',[[s*76,215,-90,6],[s*87,199,-94,6],[s*88,190,-92,3.6],[s*82,178,-85,0]],(a,t)=>mix(0xa895bf,ivory,.67+.24*cos(a)+.1*t),w)
-  lock('WingEdge',[[s*26,231,-25,9,7],[s*32,234,-36,10,7],[s*43,239,-53,6.5,5],[s*57,237,-70,4.5]],(a)=>mix(0xad96ce,ivory,.68+.27*cos(3*a)),w,{u:18})
+  lock('WingEdge',[[s*23,230,-17,7,5],[s*30,233,-33,7.7,5.6],[s*43,239,-53,6.3,5],[s*57,237,-70,4.5]],(a)=>mix(0xad96ce,ivory,.68+.27*cos(3*a)),w,{u:18})
   for(let i=0;i<3;i++)lock('WingEdge',[[s*(56-i*7),236-i,-69+9*i,5],[s*(65-i*8),237+i*3,-69+9*i,3],[s*(71-i*8),244+i*3,-68+9*i,.1]],0xe7def7,w)
 }
 export function dragon(){
@@ -46,18 +46,24 @@ export function dragon(){
     const col=u*14,r=size(v)[0],row=v*rows
     if(v!==prev){plane=local(v);prev=v}
     const x=sin(PI*(col+row*.84)),y=sin(PI*(col-row*.84))
-    const lip=smooth(0,.24,abs(x*y)),facet=abs(x*y)**.55
-    const h=.2*facet+.8*lip
-    const shade=clamp(.29+.39*lip+.18*facet+.068*cos(tau*u)+.043*sin(PI*row*1.68))
-    const radius=r*(1+.041*h)
+    const lip=smooth(.025,.285,abs(x*y)),facet=abs(x*y)**.58
+    const overlap=.5+.5*sin(PI*row*1.68)*cos(PI*col*2)
+    const h=.21*facet+.64*lip+.15*overlap
+    const shade=clamp(.31+.39*lip+.133*facet+.11*overlap+.042*cos(tau*u))
+    const radius=r*(1+.025*h)
     return [plane(radius*sin(tau*u),radius*cos(tau*u)),mix(0xb09cca,ivory,shade),at(v)]
   },true)
-  for(let j=0;j<21;j++){
-    const t=.08+j*.034,r=size(t)[0],path:Section[]=[]
-    for(const [d,h,w] of [[0,.86,.26],[.014,1.06,.19],[.024,1.22,.105],[.04,1.31,0]]){
-      const [x,y,z]=local(t+d)(r*h,0)
-      path.push([x,y,z,w*r,w*r*.68])
+  // The dorsal row emerges from the upper rear quadrant rather than sticking out sideways.
+  for(let j=0;j<18;j++){
+    const t=.103+j*.035,r=size(t)[0],path:Section[]=[]
+    const angle=.81+.12*sin(PI*t)-.19*smooth(.42,.7,t)
+    const height=.94-.51*smooth(.36,.72,t)
+    const length=.043-.014*smooth(.43,.72,t)
+    for(const [d,h,w] of [[0,-.14,.226],[.22,.056,.228],[.46,.223,.157],[.76,.34,.076],[1,.41,.001]]){
+      const v=t+d*length,offset=size(v)[0]*(1+h*height)
+      const [x,y,z]=local(v)(offset*sin(angle),-offset*cos(angle))
+      path.push([x,y,z,w*r,w*r*.52])
     }
-    lock('Scales',path,(a,v)=>mix(0xb6a4d0,ivory,.54+v*.49+.21*cos(a)),v=>at(t+.04*v),{u:12})
+    lock('Scales',path,(a,v)=>mix(0x9e8fba,ivory,.41+.54*v+.17*cos(2*a)+.08*cos(a)),v=>at(t+length*v),{u:16,v:16,ripple:a=>1+.11*cos(3*a)})
   }
 }

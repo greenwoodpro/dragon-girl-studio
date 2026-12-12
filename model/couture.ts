@@ -1,105 +1,149 @@
-import { type P,type Bind,tau,PI,sin,cos,abs,pow,max,min,lerp,smooth,exp,mix,surface,lock,chain,joint,knot,cord,bead,jewel,tassel } from './mesh'
+import {
+  type P, type Bind, PI, tau, sin, cos, mix, smooth, lock, chain, joint, knot,
+  cord, bead, jewel, surface, spline, lerp, put, groups, type Vertex,
+} from './mesh'
+import { sleevePath } from '../lib/rig'
+import { skirtPanels } from './skirt-panels'
 
-import {skirtRows,skirtBone,sleeveAnchor} from '../lib/rig'
+const silk = 0xfffdff, metal = 0xaa99bd
+const silver = 0x867494
 
-const silk=0xfffdff,metal=0xaa99bd
-const fold=(a:number,t:number)=>sin(a*10+2*t)+.52*cos(15*a-4*t)+.25*cos(a*26+2*t)
-export function gown(){
-  for(let i=0;i<8;i++)skirtRows.forEach((y,row)=>{
-    if(row)joint(skirtBone(i,row),'Hips',[0,y,0])
-  })
-  function weight([x,y,z]:P):Bind{
-    if(y<=skirtRows[0])return 'Hips'
-    const last=skirtRows.length-1
-    let row=1
-    while(row<last&&y>skirtRows[row])row++
-    const t=Math.min(1,(y-skirtRows[row-1])/(skirtRows[row]-skirtRows[row-1]))
-    const bloom=pow(Math.max(0,(y-320)/490),2.8)
-    const a=8+Math.atan2(x-19*bloom,z+53*bloom)*8/tau,sector=Math.floor(a)
-    return {a:[skirtBone(sector,row-1),skirtBone(sector,row),t],b:[skirtBone(sector+1,row-1),skirtBone(sector+1,row),t],t:a-sector}
+function silkTassel(p: P, radius: number, length: number, w: Bind) {
+  const [x, y, z] = p
+  const at = (t: number): P => [x, y + length * t, z + t * 3]
+  bead(p, radius * .45, w, silver)
+  lock('Filigree', [
+    [...at(0), .58], [...at(.078), radius * .51], [...at(.15), radius * .63],
+    [...at(.21), radius * .54], [...at(.26), radius * .4],
+  ], (a, t) => mix(silver, silk, .26 + .42 * sin(t * PI) + .17 * cos(a * 6)), w, { u: 16, v: 7 })
+  surface('Lace', 32, 12, (u, t) => {
+    const a = tau * u, twist = a + .15 * t
+    const r = radius * (.46 + .57 * t ** .72 + .066 * cos(8 * twist))
+    const [cx, cy, cz] = at(.19 + .8 * t)
+    return [[cx + r * sin(a), cy + .54 * t * cos(8 * twist), cz + r * cos(a)],
+      mix(silver, silk, .56 + .2 * sin(a + 1) + .13 * cos(8 * twist) - .32 * t ** 5), w]
+  }, true)
+  bead(at(.977), radius * .99, w, silver, .86, radius * .99, 'Filigree')
+}
+
+function belt() {
+  const line = spline([[-62, 326, 32], [-40, 330, 57], [-15, 345, 69], [21, 360, 72], [48, 368, 54], [64, 369, 33]])
+  const thread = (p: P[], spacing: number, size = 1.2) => {
+    cord('Filigree', p, size, silver, 'Hips', 6, p.length * 2)
+    for (let i = 0; i < p.length; i += spacing) bead(p[i], size * 1.31, 'Hips', 0xf0e8fa)
   }
-  function dress(u:number,v:number,offset=0):P{
-    const edge=cos(PI*u),swirl=sin(PI*v),k=smooth(.52,1,v)
-    const cut=.007+.292*smooth(.18,.39,v)+.511*smooth(.61,1,v)
-    const a=-.61+tau*u+cut*edge+.53*pow(v,5)
-    const ruffle=fold(a,v),bloom=pow(v,2.8)
-    const slit=exp(-((u/.116)**2))*9*(1-sin(v*PI))
-    const y=314+18*cos(a+.38)+v*(496-18*cos(a+.38)-slit)+k*(5.6*sin(a*16)+3.9*sin(a*9))+5*sin(2*a+swirl)*swirl
-    const gather=cos(a*17+v*9)*smooth(.28,.05,v)*2.4
-    const r=53+14*smooth(0,.12,v)+12*swirl+125*bloom+(2+10*v)*ruffle+offset+gather
-    const d=47+10*smooth(0,.13,v)+13*swirl+110*bloom+(2+10*v)*ruffle+offset+gather
-    return [r*sin(a)+19*bloom,y,d*cos(a)-bloom*53]
+  thread(Array.from({ length: 56 }, (_, i) => line(i / 55)), 2, 1.36)
+  const stay = spline([[28, 295, 25], [27, 315, 43], [24, 339, 62], line(.6)])
+  thread(Array.from({ length: 13 }, (_, i) => stay(i / 12)), 2, .97)
+  jewel(stay(.38), 3.7, 'Hips')
+  thread([[52, 342, 45], [56, 356, 45], line(.8)], 2, .97)
+  for (const s of [-1, 1]) {
+    const front: P = [s < 0 ? -46 : 53, s < 0 ? 319 : 338, 46]
+    bead(front, 15.7, 'Hips', 0x9483ac, 14.6, 7)
+    knot([front[0], front[1], 52], 17.6, 'Hips', s * .42)
+    knot([s * 47, 336, -41], 16.7, 'Hips', PI - s * .66)
+    const rear = spline([[s * 56, 333, 32], [s * 67, 351, 10], [s * 70, 370, -14], [s * 54, 363, -43], [s * 35, 353, -57]])
+    thread(Array.from({ length: 23 }, (_, i) => rear(i / 22)), 2)
+    thread([[s * 47, 335, -41], [s * 53, 349, -42], rear(.75)], 2, .91)
+    jewel(rear(.75), 3.4, 'Hips')
   }
-  function bind(u:number,v:number){return weight(dress(u,v))}
-  surface('Satin',158,66,(u,v)=>{
-    const p=dress(u,v),a=Math.atan2(p[0],p[2])
-    const sheen=.79+.14*fold(a,v)+.055*cos(27*a+v*4)-.25*exp(-(((v-.054)/.058)**2))+.09*sin(v*6)
-    return [p,mix(0xb8abdc,silk,sheen),bind(u,v)]
-  })
-  surface('Lining',158,15,(u,t)=>{
-    const v=.92+t*.08,p=dress(u,v,-9+t*6+t*5*cos(39*tau*u))
-    p[1]+=t*(14+5*sin(30*tau*u))
-    return [p,mix(0xc3b7df,silk,.5+.4*sin(tau*u*39)),bind(u,v)]
-  })
-  for(const row of [0,.934,.95,.994]){
-    surface('Lace',190,3,(u,t)=>{
-      const v=row+t*(row===0?.013:.005),p=dress(u,v,1.4)
-      return [p,mix(0xb2a3ca,0xfffbff,.36+.25*cos(t*tau)+.15*cos(58*tau*u)),bind(u,v)]
-    })
-  }
-  for(const edge of [0,1]){
-    surface('Lace',4,78,(u,v)=>{
-      const x=abs(edge-.004*u);return [dress(x,v,1.5),metal,bind(x,v)]
-    })
-  }
-  for(let j=0;j<27;j++){
-    const path:P[]=[]
-    for(let i=0;i<=6;i++)path.push(dress(.003+.006*sin(PI*i/6),.244+.0245*(j+i/6),2.1))
-    cord('Lace',path,.89,0xc2b4d7,(_,p)=>weight(p),5,6)
-    if(j%6===1){const v=.244+.0245*j;const p=dress(.013,v,4);knot(p,8.6,bind(.013,v),Math.atan2(p[0],p[2]))}
-  }
-  for(let j=0;j<92;j++){
-    const path:P[]=[]
-    for(let i=0;i<=6;i++)path.push(dress((i/6+j)/92,.935-.017*sin(PI*i/6),1.45))
-    cord('Lace',path,.94,0xc7b7df,(_,p)=>weight(p),5,6)
-  }
-  for(const u of [.025,.113,.22,.33,.434,.55,.66,.765,.884,.976]){
-    const p=dress(u,.89,4),a=Math.atan2(p[0]-10,p[2]+31),w=bind(u,.89)
-    knot(p,15,w,a,.42)
-    const diamond=dress(u,.822,3)
-    jewel(diamond,4.2,weight(diamond))
-    for(const sign of [-1,1]){
-      const path=Array.from({length:21},(_,i)=>{
-        const f=i/20
-        return dress(u+sign*(.022*sin(PI*f)+.004*sin(3*PI*f)),.814+.114*f,2.6)
-      })
-      cord('Lace',path,.94,0xd0c4e1,(_,p)=>weight(p),5,20)
+  const drops = [
+    { key: .05, start: line(0), links: 0, length: 25 },
+    { key: .63, start: line(.6), links: 0, length: 28 },
+    { key: .85, start: line(.8), links: 0, length: 29 },
+    { key: .96, start: line(1), links: 3, length: 35 },
+  ]
+  for (const { key, start, links, length } of drops) {
+    const [x, y, z] = start
+    const w = joint('Pendant' + key, 'Hips', start)
+    const step = 18, end = y + 9 + links * step
+    cord('Filigree', [start, [x, y + 6, z + 2.3], [x, end, z + 4 + 2 * links]], .82, silver, w)
+    for (let i = 0; i <= links; i++) {
+      const cy = y + 3 + i * step, cz = z + 2 + i * 2
+      jewel([x, cy, cz], i === 0 ? 4.4 : 5.6, w, 1.38)
+      if (i < links) bead([x, cy + 8.8, cz + 1], 1.64, w, silver)
     }
-  }
-  const chainPath=(t:number):P=>{
-    const a=-1.18+2.44*t
-    return [71*sin(a),321+46*t+9*sin(PI*t),64*cos(a)+9]
-  }
-  cord('Filigree',Array.from({length:24},(_,k)=>chainPath(k/23)),1.68,metal,'Hips')
-  for(let j=0;j<26;j++)bead(chainPath(j/25),1.97,'Hips')
-  for(const u of [.05,.63,.85,.96]){
-    const [x,y,z]=chainPath(u),w=joint('Pendant'+u,'Hips',[x,y,z])
-    const n=u===.96?3:1
-    cord('Filigree',[[x,y,z],[x,y+9*n,z+4],[x,y+18*n+4,z+4+3*n]],.82,0x8b789f,w)
-    for(let i=0;i<n;i++)jewel([x,y+9+18*i,z+3+3*i],5.24,w)
-    tassel([x,y+18*n,z+3+3*n],5.3,w)
-  }
-  for(const s of [-1,1]){
-    const front:P=[s*49,330+s*8,42]
-    bead(front,14,'Hips',0xad9bbb,14,7)
-    knot([s*50,front[1],50],16.4,'Hips',s*.48)
-    knot([s*47,336,-39],15,'Hips',PI-s*.78)
-    sleeve(s)
+    silkTassel([x, end, z + 4 + 2 * links], links ? 5.9 : 4.28, length, w)
   }
 }
+
+export function gown() {
+  skirtPanels()
+  belt()
+  for (const s of [-1, 1]) sleeve(s)
+}
+
+function robeSleeve(s:number){
+  const upper='Arm'+s,elbow='Elbow'+s
+  const drape=chain('Drape'+s+'_',upper,sleevePath(s))
+  const count=64,begin=20,end=52,rows=90
+  const sleeve=(u:number,t:number):Vertex=>{
+    const a=PI/2-tau*u,outer=sin(a),face=cos(a)
+    const open=smooth(.08,.99,t),sag=smooth(.23,.84,t)
+    const fold=6*a-.63*sin(4.3*t)-.94*t
+    const wave=3.36*PI*t+.76*sin(a)+s*.18
+    const gathers=cos(fold)+.46*cos(2*fold-.8)
+    const r=18.4+11.6*open+(1.12+1.72*open)*gathers+(1.2+4.2*sag)*sin(wave+1.2*a)
+    const p:P=[s*(66.2+32.1*t+outer*r*.94+5*sag*smooth(-.32,-.93,outer)),
+      221+88*t-outer*r*.36+open*(6.1*cos(3*a+.6*t)+2.8*gathers)+4.8*open*cos(wave)*face,
+      1.5+8.2*t*t+face*r]
+    const train=smooth(.18,begin/count,u)*smooth(.958,end/count,u)
+    const hang=smooth(.3,.94,t)*train
+    const w:Bind={a:[upper,elbow,smooth(.37,.91,t)],b:drape(.07*sag),t:hang}
+    const value=.817+.139*cos(fold)+.109*sin(wave+1.2*a)-.12*cos(2*fold)-.17*(1-t)**6
+    return [p,mix(0x9f90c4,silk,value),w]
+  }
+  const fall=(u:number,t:number):Vertex=>{
+    const [top,color,w]=sleeve(lerp(begin,end,u)/count,1)
+    if(t===0)return [top,color,w]
+    const join=smooth(0,.25,t),edge=(2*u-1)**4,free=smooth(0,.18,t)
+    const ripple=tau*(3.12*t+.22*u+.087*sin(PI*t))+s*.19
+    const grain=5*PI*u-.71*sin(t*5.2)-.32*t
+    const g=cos(grain)+.27*cos(2*grain)
+    const flare=(6+15*smooth(.15,.64,t))*(.24+.76*edge)
+    const x=98+12*smooth(0,.58,t)+34*t*t+(u-.32)*(26+12*t)-7*cos(tau*u-1.45)
+      +.73*flare*sin(ripple)+4.4*g
+    const z=19-55*u-5*t+flare*cos(ripple)+g*(5+3*t)
+    const finish=535+75*sin(PI*u)+11*sin(3*PI*u+.82)-27*u
+    const y=lerp(top[1],finish,t)+free*(flare*.93*cos(ripple)+4.7*g+3.2*sin(t*14+u*PI))
+    const p:P=[lerp(top[0],s*x,join),y,lerp(top[2],z,join)]
+    const shadow=.27*edge*Math.max(0,-cos(ripple))+.18*Math.max(0,-g)
+    const tone=.83+.12*g+.102*sin(ripple+.6*u)-shadow-.079*cos(grain*2)+.064*edge
+    return [p,mix(color,mix(0x9d8abd,silk,tone),free),drape(.07+.82*t)]
+  }
+  // Reuse the bell's inner half-ring. There is no separate strip or wrist attachment.
+  const seam=surface('Sleeves',count,40,sleeve,true,s>0)
+  const tri=groups.get('Sleeves')!.tri
+  let last=seam+begin
+  for(let i=1;i<=rows;i++){
+    let next=0
+    for(let j=0;j<=end-begin;j++){
+      const n=put('Sleeves',fall(j/(end-begin),i/rows))
+      if(!j){next=n;continue}
+      const a=last+j-1,b=last+j
+      if(s>0)tri.push(a,b,n-1,n-1,b,n)
+      else tri.push(a,n-1,b,n-1,n,b)
+    }
+    last=next
+  }
+  const piping=(sample:(t:number)=>Vertex,n:number,r:number)=>{
+    const curve=Array.from({length:n+1},(_,i)=>sample(i/n)[0])
+    cord('Lace',curve,r,(a)=>mix(silver,silk,.34+.29*cos(a)),t=>sample(t)[2],6,n)
+  }
+  piping(u=>sleeve(((end+u*(count-end+begin))/count)%1,1),count-end+begin,1.02)
+  for(const k of [0,1])piping(t=>fall(k,t),rows,.9)
+  piping(u=>fall(u,1),end-begin,.91)
+}
+
 function sleeve(s:number){
+  robeSleeve(s)
   const shoulder='Arm'+s
-  lock('Satin',[[s*63,210,0,17],[s*65,219,0,19.5],[s*69,227,1,20],[s*71,235,2,17]],(a,t)=>mix(0xbfaed8,silk,.65+.24*sin(8*a+t)),shoulder,{u:26})
+  lock('Satin',[[s*63,211,0,17],[s*65,218,0,19.5],[s*68,225,1,20.6],[s*71,232,2,19.3]],(a,t)=>mix(0xbfaed8,silk,.61+.19*sin(8*a+t)),shoulder,{u:40})
+  surface('Ruffles',64,9,(u,t)=>{
+    const a=u*tau,r=18.55+4.5*t+t*1.93*cos(10*a+.61*t)
+    return [[s*(65+6*t+.93*r*sin(a)),217+15*t-.36*r*sin(a)+t*t*2.4*cos(10*a),1+r*cos(a)],
+      mix(0xa08ebd,silk,.7+.19*cos(10*a)+.15*t),shoulder]
+  },true,s<0)
   for(let j=0;j<16;j++){
     const a=tau*j/16
     bead([s*(65+17*sin(a)),216-7*sin(a)+2*cos(j*PI),20*cos(a)],2.8,shoulder)
@@ -108,26 +152,4 @@ function sleeve(s:number){
   knot([s*78,213,15.5],8.2,shoulder,s*.86,-.23)
   cord('Filigree',[[s*77,218,14],[s*82,231,16],[s*87,238,14]],.97,metal,shoulder)
   jewel([s*87,239,14],2.67,shoulder)
-  const drape=chain('Drape'+s+'_',shoulder,[sleeveAnchor(s),[s*83,298,-19],[s*98,376,-14],[s*109,455,19],[s*117,533,54],[s*126,612,78],[s*132,690,88]])
-  for(let k=0;k<2;k++){
-    const point=(u:number,t:number):P=>{
-      const w=tau*(3.68*t+.107*u)+k*2.52+s*.42
-      const r=(10+22*smooth(.02,.29,t)+6*t)*(k?.69:1)
-      const flutter=sin(w)*r*(.33+.55*u)
-      const y=221+t*(k?395:471)+(14+34*t)*(u-.5)*cos(w)+15*smooth(.82,1,t)*sin(PI*u)
-      const x=70+41*smooth(0,.93,t)+r*(u-.23)*1.15+flutter*.64+3*sin(w*.63)+k*8
-      const flare=smooth(.32,.64,t)
-      const z=-11-5*sin(PI*t)+149*smooth(.3,.98,t)+u*r*(.21+.94*flare)*cos(w)+(3+6*flare)*sin(PI*u)-k*(5+18*flare)
-      return [s*x,y,z]
-    }
-    surface('Sleeves',14,97,(u,t)=>{
-      const p=point(u,t)
-      const g=.67+.27*sin(t*23.1+u*1.2+2.52*k)+.1*cos(u*9)-.16*k
-      return [p,mix(0xb3a3d7,0xfffcff,g),drape((p[1]-221)/469)]
-    },false,s<0)
-    for(const edge of [0,1]){
-      const path=Array.from({length:94},(_,j)=>point(edge,j/93))
-      cord('Lace',path,1.03,0xb3a2ce,(_,p)=>drape((p[1]-221)/469),6,93)
-    }
-  }
 }

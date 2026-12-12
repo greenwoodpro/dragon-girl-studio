@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve, extname } from 'node:path'
 import { promisify } from 'node:util'
 import { build } from 'esbuild'
-import { zipSync, unzipSync } from 'fflate'
+import { deflateSync, inflateSync, zipSync, unzipSync } from 'fflate'
 import validator from 'gltf-validator'
 import tailwindcss from '@tailwindcss/postcss'
 import postcss from 'postcss'
@@ -43,9 +43,22 @@ const report = {
 console.info('动作检查通过', { clips: clips.samples, runtime: runtime.samples })
 
 const css = (await postcss([tailwindcss({ optimize: true })]).process(text('app/globals.css'), { from: resolve('app/globals.css') })).css
+const compressedModel = deflateSync(glb, { level: 8 })
+assert.equal(digest(inflateSync(compressedModel)), report.sha256)
 const { outputFiles, metafile } = await build({
   stdin: {
     contents: `import { createRoot } from 'react-dom/client'; import { Studio } from './components/studio';
+      import { inflateSync } from 'fflate';
+      function embeddedModel() {
+        const node = document.getElementById('embedded-model');
+        const raw = atob(node.textContent);
+        node.remove();
+        const packed = new Uint8Array(raw.length);
+        for (let i=0; i<raw.length; i++) packed[i]=raw.charCodeAt(i);
+        const bytes = inflateSync(packed, { out: new Uint8Array(${glb.length}) });
+        return URL.createObjectURL(new Blob([bytes], {type:'model/gltf-binary'}));
+      }
+      window.dragonAssets['/dragon.glb'] = embeddedModel();
       createRoot(document.getElementById('studio')).render(<Studio offline sizes={{'/dragon.glb': ${glb.length}}} />);`,
     loader: 'tsx', resolveDir: process.cwd(),
   },
@@ -85,16 +98,9 @@ const html = Buffer.from(`<!doctype html>
 </head>
 <body class="font-sans antialiased">
 <div id="studio"></div><noscript>请使用启用 JavaScript 和 WebGL 2 的浏览器打开。</noscript>
-<script id="embedded-model" type="application/octet-stream">${glb.toString('base64')}</script>
+<script id="embedded-model" type="application/octet-stream">${Buffer.from(compressedModel).toString('base64')}</script>
 <script>
 window.dragonAssets=${JSON.stringify(assets)};
-window.dragonAssets['/dragon.glb']=(function(node){
-  const raw=atob(node.textContent);
-  node.remove();
-  const bytes=new Uint8Array(raw.length);
-  for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
-  return URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));
-})(document.getElementById('embedded-model'));
 ${escapeScript(outputFiles[0].text)}
 </script>
 <script type="text/plain" id="third-party-notices">${escapeScript(licenses)}</script>
@@ -128,7 +134,7 @@ public/               模型、离线成品、原始三视图、云景与按钮�
 表情：${channels.length} 个命名通道，${report.expressions.length} 套组合。配方也保存在场景 extras.expressionPresets 中；通用查看器未必提供预设按钮。
 
 Khronos glTF Validator：${report.gltfValidator.numErrors} 个错误、${report.gltfValidator.numWarnings} 个警告。
-动作检查：${clips.samples} 个烘焙及收翼卷尾样本，${runtime.samples} 个实时与过渡样本；每次核查 ${clips.checkedPairs.length} 组部件对。检查两手各五指与掌缘的连通性、坐姿手指间隙和走跑的踝关节目标轨迹。
+动作检查：${clips.samples} 个烘焙及收翼卷尾样本，${runtime.samples} 个实时与过渡样本；每次核查 ${clips.checkedPairs.length} 组部件对。另查两手各五指与掌缘的连通性、坐姿手指间隙、走跑踝关节轨迹、开背与后腰截面。Knees 取大腿至小腿网格，分别和裙面、内衬比较；Ruffles 包含裙侧荷叶褶与臂环下的花边。Sleeves 的两只袍袖分别为从臂环到垂摆的连续网格，另查其连接和绑定范围。
 ${report.scope}
 
 —— 给二次开发者 ——
@@ -144,7 +150,7 @@ const journal = documentText(`GPT 龙娘  /  制作手记\n\n${reading.journal.t
 const sources = ['app','components','lib','model'].flatMap(base => readdirSync(base, { recursive: true })
   .filter(file => /\.(tsx?|mjs|css)$/.test(file)).map(file => `${base}/${file.replaceAll('\\', '/')}`))
 const included = [
-  '.gitignore', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json',
+  '.gitignore', 'README.md', 'V0-PROMPT.md', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json',
   'next.config.mjs', 'postcss.config.mjs', 'components.json', 'lib/studio-guide.json', ...sources,
   ...media.map(file => 'public/' + file), 'public/sky.png', 'public/actions.png', 'public/faces.png',
 ]
@@ -163,6 +169,9 @@ const archive = zipSync(entries, { level: 6 })
 const restored = unzipSync(archive)
 for (const [path, bytes] of Object.entries(entries)) assert.ok(bytes.equals(restored[path]), `Archive mismatch: ${path}`)
 assert.equal(digest(readFileSync('public/dragon.glb')), report.sha256, 'The model changed while bundling')
+for (const path of ['MODEL-REPORT.json', 'EXPRESSIONS.json', 'START-HERE.txt', 'STUDIO-NOTES.txt', 'THIRD-PARTY.txt', 'SHA256SUMS.txt']) {
+  writeFileSync(path, entries[path])
+}
 writeFileSync('public/dragon-studio.html', html)
 writeFileSync('public/dragon-source.zip', archive)
 console.info({ html: html.length, zip: archive.length, files: Object.keys(entries).length, sha256: digest(archive) })

@@ -6,6 +6,11 @@ export function shadeCharacter(model:T.Group){
   outline.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`transformed += objectNormal * 0.00165;\n#include <project_vertex>`)
   }
+  const hairInk = outline.clone()
+  hairInk.emissive.setHex(0x817493)
+  hairInk.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `transformed += objectNormal * 0.00093;\n#include <project_vertex>`)
+  }
   model.traverse(obj=>{
     if(!(obj instanceof T.SkinnedMesh))return
     obj.frustumCulled=false
@@ -14,10 +19,12 @@ export function shadeCharacter(model:T.Group){
     const skin=tag==='Skin'||tag==='Complexion'
     const metal=['Filigree','Pearl','Insignia','Amethyst','Lace'].includes(tag)
     const hair=tag==='SilverHair',emblem=tag==='Insignia',membrane=tag==='WingMembrane',porcelain=tag==='Complexion'
+    const fabric=['Bodice','Satin','Lining','Sleeves','Ruffles'].includes(tag)
     obj.castShadow=!face;obj.receiveShadow=!face
     const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:metal?44:hair?24:15,specular:metal?0xffeef8:skin?0x241315:0x766583})
     mat.name=tag
-    mat.customProgramCacheKey=()=>[face,skin,metal,hair,emblem,membrane,porcelain].join('-')
+    const folded=tag==='Ruffles'||tag==='Sleeves'
+    mat.customProgramCacheKey=()=>[face,skin,metal,hair,emblem,membrane,porcelain,fabric,tag==='Lace',folded,tag==='Sleeves'].join('-')
     mat.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         float lambert = clamp(dot(reflectedLight.directDiffuse,vec3(0.42)) / max(0.012,dot(diffuseColor.rgb,vec3(0.333))),0.,1.);
@@ -26,6 +33,13 @@ export function shadeCharacter(model:T.Group){
         vec3 tint = mix(${porcelain?'vec3(.91,.77,.82)':skin?'vec3(.85,.69,.75)':hair?'vec3(.62,.59,.78)':'vec3(.56,.52,.74)'}, vec3(1.076,1.046,1.03),ramp);
         vec3 shine = min(vec3(.5),reflectedLight.directSpecular)*${metal?'0.36':hair?'0.21':'0.14'};
         outgoingLight = diffuseColor.rgb*tint + shine + sideGlow*vec3(.15,.13,.2);
+        ${fabric?`vec3 silkLight = mix(vec3(.66,.62,.81),vec3(1.0,.992,1.0),ramp);
+          outgoingLight = diffuseColor.rgb * silkLight + shine * .31 + sideGlow * vec3(.04,.036,.055);`:''}
+        ${folded?`if (!gl_FrontFacing) outgoingLight *= ${tag==='Sleeves'?'vec3(.945,.925,.97)':'vec3(.75,.70,.86)'};
+          outgoingLight *= 1.-.25*smoothstep(.38,.92,sideGlow);`:''}
+        ${tag==='Lace'?'outgoingLight = diffuseColor.rgb * (.82+.17*ramp) + shine * .12;':''}
+        ${hair?`outgoingLight = diffuseColor.rgb * mix(vec3(.67,.62,.83),vec3(1.015,1.,1.03),ramp) + shine*.34;
+          outgoingLight *= 1.-.19*smoothstep(.25,.9,sideGlow);`:''}
         ${face?'outgoingLight = diffuseColor.rgb;':''}
         ${emblem?'outgoingLight = diffuseColor.rgb * (0.79+0.32*ramp) + shine * .29;':''}
         ${membrane?'outgoingLight = mix(outgoingLight,diffuseColor.rgb*vec3(1.04,1.02,1.09),.62) + vec3(.06,.045,.08);':''}
@@ -33,7 +47,7 @@ export function shadeCharacter(model:T.Group){
     }
     obj.material.dispose();obj.material=mat
     if(['Complexion','Skin','Horn','SilverHair','Bodice','WingEdge','Scales','Satin','Insignia'].includes(tag)){
-      const edge=new T.SkinnedMesh(obj.geometry,outline)
+      const edge=new T.SkinnedMesh(obj.geometry,hair ? hairInk : outline)
       edge.bind(obj.skeleton,obj.bindMatrix);edge.frustumCulled=false
       edge.name='Ink';edges.push(edge)
     }

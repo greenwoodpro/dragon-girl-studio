@@ -1,5 +1,5 @@
 import {MathUtils,Quaternion,Vector3} from 'three'
-import {type Point,cascade,chest,floorLine,pelvis,seatedDrop,seatedTail,sideLocks,tailPath,tailRadii,wingBase,wingKnuckle} from './rig'
+import {type Point,armBase,chest,floorLine,lockLanes,pelvis,seatedDrop,seatedTail,sideLocks,sleevePath,tailPath,tailRadii,wingBase,wingKnuckle} from './rig'
 import {type Rotations,aim,between,relative,rotation,torsoFrame,legPoints} from './kinematics'
 
 const {clamp,lerp,smoothstep}=MathUtils
@@ -91,23 +91,38 @@ export function positionBack(q:Rotations,drive:BackDrive){
     const elbow=between(wingBase(s),wingKnuckle(s)).applyQuaternion(wing).add(a)
     const socket=between(wingBase(s),[s*55,237,-69]).applyQuaternion(wing).add(a)
     const spar=between(wingKnuckle(s),[s*87,288,-92]).applyQuaternion(fan).applyQuaternion(wing).add(elbow)
-    wings.push({a,b:socket,r:8},{a:socket,b:elbow,r:8},{a:elbow,b:spar,r:5})
+    const point=between(wingBase(s),[s*82,178,-85]).applyQuaternion(wing).add(a)
+    wings.push({a,b:socket,r:8},{a:socket,b:elbow,r:8},{a:elbow,b:spar,r:5},{a:elbow,b:point,r:5})
   }
   const {center,orientation}=torsoFrame(q),toChest=orientation.clone().invert()
   const tail=solveTail(q,drive).slice(0,4).map(p=>p.sub(center).applyQuaternion(toChest))
   const obstacles=wings.slice()
   for(let i=1;i<tail.length;i++)obstacles.push({a:tail[i-1],b:tail[i],r:max(tailRadii[i],tailRadii[i-1])+3})
-  const locks=cascade.map((p,i)=>{
-    const v=between(chest,p),f=hair[i]||0
-    v.x+=f;v.z+=.28*f
-    return v
-  })
-  follow(q,'Cascade',cascade,locks[0],new Quaternion(),locks,(p,i)=>{
-    const span=i>4?34:46
-    for(const c of obstacles){
-      for(const x of [-span,-span/2,0,span/2,span])clearCapsule(p,c,-1,i>4?12:18,x)
-    }
-  })
+  const gravity=new Vector3(0,-1,0).applyQuaternion(toChest)
+  const head=q.Neck.clone().multiply(q.Head)
+  for(const [lane,{prefix,span,path}] of lockLanes.entries()){
+    const root=between(chest,path[0])
+    const swept=between([0,129,0],path[0])
+    const twist=swept.clone().applyQuaternion(head).sub(swept)
+    const goals=path.map((p,i)=>{
+      const v=between(chest,p),soft=smoothstep(i,0,5)
+      const f=lerp(hair[i]||0,hair[max(0,i-1)]||0,.36*lane)
+      v.addScaledVector(twist,(prefix==='Mantle'?.28:.56)*(1-soft))
+      v.x+=f*(1+.15*lane)+gravity.x*(root.y-v.y)*(.22+.15*soft)
+      v.z+=.28*f+clamp(gravity.z*soft*41,-16,13)
+      if(prefix==='Mantle'){
+        const close=smoothstep(fold,.07,1)*smoothstep(i,.36,3.86)
+        v.x=lerp(v.x,-26+f*.37,close)
+        v.z-=close*18
+      }
+      return v
+    })
+    follow(q,prefix,path,root,new Quaternion(),goals,(p,i)=>{
+      for(const c of obstacles){
+        for(let j=-2;j<=2;j++)clearCapsule(p,c,-1,i>4?15:17,j*span*.57)
+      }
+    })
+  }
   for(const s of [-1,1]){
     const path=sideLocks(s)
     const goals=path.map((p,i)=>{
@@ -121,23 +136,46 @@ export function positionBack(q:Rotations,drive:BackDrive){
   }
 }
 
-export function positionSleeves(q:Rotations,sit:number,travel:number){
-  const chestFrame=torsoFrame(q).orientation
+type SleeveResponse=(side:number,index:number,origin:Vector3)=>[number,number]
+
+export function positionSleeves(q:Rotations,sit:number,travel:number,response?:SleeveResponse){
+  const {orientation,center}=torsoFrame(q)
   for(const s of [-1,1]){
-    const arm=chestFrame.clone().multiply(q['Arm'+s])
+    const path=sleevePath(s),base=armBase(s)
+    const arm=orientation.clone().multiply(q['Arm'+s])
     const forearm=arm.clone().multiply(q['Elbow'+s])
-    const wrist=new Vector3(10*s,-48,7).applyQuaternion(arm)
-      .add(new Vector3(39*s,-81,19).applyQuaternion(forearm))
-    const tip=new Vector3(24*s,-52,4).applyQuaternion(forearm.multiply(q['Hand'+s])).add(wrist)
-    const near=smoothstep(-wrist.y,66,109)*(1-smoothstep(min(wrist.z,tip.z+27),-28,52))
-    const sweep=near*(1-sit)
-    const fall=rotation(lerp(.026,-.368,sit)+(.215+.027*travel)*sweep,.04*s,s*(.038+.066*sit+.145*sweep))
-    // Bend behind the moving hand, then let the free length hang down again.
-    const key='Drape'+s+'_'
-    turnJoint(q,key+'0',relative(arm,fall))
-    turnJoint(q,key+'1',rotation(.47*sweep))
-    turnJoint(q,key+'2',rotation(-.44*sweep,0,-.17*s*sweep))
-    turnJoint(q,key+'3',rotation(-.37*sweep))
+    const shoulder=between(chest,base).applyQuaternion(orientation).add(center)
+    const elbow=between(base,path[0]).applyQuaternion(arm).add(shoulder)
+    const wrist=new Vector3(39*s,-81,19).applyQuaternion(forearm).add(elbow)
+    const tip=new Vector3(24*s,-52,4).applyQuaternion(forearm.clone().multiply(q['Hand'+s])).add(wrist)
+    const hand={a:wrist,b:tip,r:15}
+    const reach=smoothstep(elbow.x*s,90,154)
+    const goals=path.map((station,i)=>{
+      const v=between(path[0],station),k=i/(path.length-1)
+      const [x,z]=response?.(s,i,elbow)??[0,0]
+      v.x=v.x*(1-.9*reach)+s*sit*24*k+x
+      v.z+=z-travel*(5*k+14*smoothstep(i,1,3))+13*sit*k
+      return v.add(elbow)
+    })
+    // The long side is supported by the elbow, not the wrist. Project the free length
+    // against the hand and skirt in the gravity frame before returning to arm space.
+    follow(q,'Drape'+s+'_',path,elbow,arm,goals,(p,i)=>{
+      const y=pelvis[1]-p.y
+      const depth=clamp((y-318)/(495-sit*seatedDrop),0,1)
+      const spread=depth**2.8
+      const lap=smoothstep(depth,.025,.28)
+      const flare=smoothstep(y,418-47*sit,664-106*sit)
+      const sideTrain=s<0?67*flare:0
+      const hem=72+135*spread+(14+25*sit+14*travel)*lap
+      const depthOffset=p.z+53*spread-66*sit*lap
+      const contact=sqrt(max(0,1-(depthOffset/(hem+42))**2))
+      const width=(hem+sideTrain)*contact+19+spread*s*19+10*smoothstep(y,414,496)
+      p.x=s*max(p.x*s,width,57)
+      if(i<=3){
+        clearCapsule(p,hand,-1,29,-7*s)
+        clearCapsule(p,hand,-1,i===3?33:20,9*s)
+      }
+    })
   }
 }
 export function pendants(q:Rotations,sit:number){

@@ -32,10 +32,11 @@ function arms(q:Rotations,s:number,action:number,a:number,leap:number,crouch:num
   let raise=-.011+.022*sin(a-.3*s),pitch=-.041+.025*sin(a-.21*s),elbow=-.125-.035*cos(a)
   let wrist=.016+.026*sin(a-.52),tilt=.142+.037*cos(a-.58)
   if(step){
-    raise=(run?-.168:-.144)+.031*follow
-    pitch=(run?.584:.342)*swing+(run?.12:.075)
-    elbow=(run?-1.021:-.341)+(run?.19:.128)*follow
-    wrist=.093-.08*follow;tilt=-.047+.028*follow
+    // Keep the bent arm in front of the wing socket on the return stroke.
+    raise=(run?-.128:.014)+.055*follow
+    pitch=(run?.399:.312)*swing-(run?.086:.004)
+    elbow=(run?-1.16:-.423)-(run?.048:.081)*follow
+    wrist=.093-.08*follow;tilt=(run?-.047:.165)+.028*follow
   }else if(action===3){
     raise+=.52*(1-cos(a))*.5+.13*s*sin(a);pitch-=.28*s*sin(a)
   }else if(action===5){
@@ -110,7 +111,10 @@ export function sample(action:number,t:number){
   }
   const n=Number(sit),activity=run?1.66:step||dance?1:.36
   const offsets=pattern(q,height,n,a,activity)
-  positionSleeves(q,n,Number(step))
+  positionSleeves(q,n,Number(step),(s,i)=>{
+    const lag=i/6,phase=a-lag*1.47
+    return [lag*activity*4*sin(phase+s),lag*(step?-s*activity*12*sin(phase):activity*4*cos(phase)+s*turn*(1-turn)*38)]
+  })
   pendants(q,n)
   positionBack(q,{
     lift:height,sit:n,flap:sin(a),fold:0,curl:0,
