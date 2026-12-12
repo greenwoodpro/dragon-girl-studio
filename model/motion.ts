@@ -12,10 +12,15 @@ function fingers(q:Rotations,s:number,action:number,phase:number){
     const id=s+'_'+j
     let flex=.118+j*.037+.023*nudge,spread=(j-2.52)*.038
     if(j===0){flex=.09;spread=-.087}
-    if(action===1)flex+=.033*s*sin(phase-.65)
+    if(action===0||action===3||action===6||action===10){
+      const follow=sin(phase-.25*j-.56*s)+.31*sin(2*phase-.46*j)
+      flex+=.039*follow+.013*j
+      spread+=.008*(j-2)*follow
+    }
+    if(action===1)flex+=.043*s*sin(phase-.65-.084*j)
     if(action===2)flex=(j===0?.38:.86+j*.052)+.044*nudge
     if(action===4){flex=.049+.016*j+.008*nudge;spread=(j-2)*.026}
-    if(wave){flex=.02+.04*sin(phase*2-.36*j);spread=(j-2.7)*.103}
+    if(wave){flex=.055+.055*sin(phase*2-.36*j);spread=(j-2.7)*(.083+.012*cos(2*phase-.23*j))}
     if(action===9)flex=s>0?.14+j*.082:.21
     if(action===8){flex=j<=1?.045:.71+.12*(j-2);spread=j===0?-.38:j===1?.21:(j-2)*.055}
     const theta=[.12,.33,.448,.516,.623][j],axis=new Vector3(cos(theta),s*sin(theta),0)
@@ -31,6 +36,11 @@ function arms(q:Rotations,s:number,action:number,a:number,leap:number,crouch:num
   const run=action===2,step=run||action===1,sit=action===4
   let raise=-.011+.022*sin(a-.3*s),pitch=-.041+.025*sin(a-.21*s),elbow=-.125-.035*cos(a)
   let wrist=.016+.026*sin(a-.52),tilt=.142+.037*cos(a-.58)
+  if(action===0){
+    const lag=sin(a-1.06-s*.37)
+    raise+=.021+.01*lag;tilt+=.14+.036*lag;wrist+=.043*cos(a-.47*s)
+    elbow+=.017*sin(a-.64*s)
+  }
   if(step){
     // Keep the bent arm in front of the wing socket on the return stroke.
     raise=(run?-.128:.014)+.055*follow
@@ -38,7 +48,11 @@ function arms(q:Rotations,s:number,action:number,a:number,leap:number,crouch:num
     elbow=(run?-1.16:-.423)-(run?.048:.081)*follow
     wrist=.093-.08*follow;tilt=(run?-.047:.165)+.028*follow
   }else if(action===3){
-    raise+=.52*(1-cos(a))*.5+.13*s*sin(a);pitch-=.28*s*sin(a)
+    const backswing=smooth(0,.75,-s*sin(a))
+    // On the return stroke keep the elbow out until the loose fold has dropped past the fingers.
+    raise+=.52*(1-cos(a))*.5+.13*s*sin(a)+.176*backswing
+    pitch-=.28*s*sin(a)+.072*backswing
+    elbow-=.056*backswing;tilt+=.061*backswing
   }else if(action===5){
     raise+=1.07*leap+.21*crouch;pitch+=.43*crouch-leap*(.33+.22*s);elbow-=.18*leap
   }else if(action===6){
@@ -104,7 +118,9 @@ export function sample(action:number,t:number){
   q.Neck=rotation(-.13*bow-.045*Number(run)-.012*sin(a-.37),step?-.031*c:0)
   const tilt=action===9?-.165:action===7?.095:action===8?.065:sit?-.087:0
   const look=action===7?.15:action===9?-.15:action===3?.394*b:sit?.079+.11*b:step?-.074*cos(a-.26):.069*b
-  q.Head=rotation((sit?.013:step?-.047:.009)+.023*sin(a-.82)-.274*bow-.073*Number(run),look,tilt+.028*cos(a-.53))
+  const nod=step?.025*sin(2*a-.78):action===7?.035*sin(2*a-.19):action===5?-.059*leap+.052*crouch:0
+  const lead=action===0?.036*sin(2*a-.27):0
+  q.Head=rotation((sit?.013:step?-.047:.009)+.023*sin(a-.82)-.274*bow-.073*Number(run)+nod,look+lead,tilt+.028*cos(a-.53))
   for(const s of [-1,1]){
     legPose(q,root,s,action,t,leap)
     arms(q,s,action,a,leap,crouch,bow)

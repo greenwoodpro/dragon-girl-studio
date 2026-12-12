@@ -1,10 +1,10 @@
 {
   "model": "public/dragon.glb",
-  "sha256": "15b5ae01416fc4492668167a9f32b700812f0fe3d4eb3c66de69c8591629a521",
-  "bytes": 22947072,
-  "vertices": 374771,
-  "triangles": 706160,
-  "joints": 186,
+  "sha256": "b3a315ee9e2411eca97f2ecda8e5194eaba00dada5f22861a0f5499a6e258631",
+  "bytes": 28006612,
+  "vertices": 453241,
+  "triangles": 851864,
+  "joints": 226,
   "materials": 27,
   "actions": [
     "Idle",
@@ -64,15 +64,15 @@
   },
   "clips": {
     "mode": "clips",
-    "joints": 186,
+    "joints": 226,
     "continuousHands": 2,
     "continuousSleeves": 2,
     "continuousOuterSkirt": 1,
     "shoeRimVertices": 144,
     "minSoleClearanceMm": 0.057,
     "stanceContactErrorMm": 0.072,
-    "lowerBackDepthMm": 50.68,
-    "upperBackDepthMm": 69.16,
+    "lowerBackDepthMm": 50.66,
+    "upperBackDepthMm": 69.07,
     "samples": 396,
     "checkedPairs": [
       [
@@ -194,23 +194,51 @@
       [
         "Slipper",
         "Scales"
+      ],
+      [
+        "Sleeves",
+        "Skirt"
+      ],
+      [
+        "Sleeves",
+        "Lining"
       ]
     ],
     "gaitErrorMm": 0.5,
-    "minSeatedClearanceMm": 0.62,
-    "intersectingSamples": {}
+    "minSeatedClearanceMm": 0.68,
+    "intersectingSamples": {},
+    "peakRotationDegrees": {
+      "Petal_2": 2.857,
+      "Veil_2": 4.637,
+      "Part_2": 5.911,
+      "Brow-1_2": 4.269,
+      "Brow1_2": 3.116,
+      "Wisp_2": 10.938,
+      "Fringe-1_2": 13.896,
+      "Fringe1_2": 15.014,
+      "Clasp-1": 32.32,
+      "Clasp1": 32.155,
+      "Chain-1": 33.716,
+      "Chain1": 33.716,
+      "Earring": 14.671
+    },
+    "peakTranslationMm": {
+      "Dart-1": 7.082,
+      "Dart1": 7.078,
+      "Breath": 3.535
+    }
   },
   "runtime": {
     "mode": "runtime",
-    "joints": 186,
+    "joints": 226,
     "continuousHands": 2,
     "continuousSleeves": 2,
     "continuousOuterSkirt": 1,
     "shoeRimVertices": 144,
     "minSoleClearanceMm": 0.051,
     "stanceContactErrorMm": 0.072,
-    "lowerBackDepthMm": 50.68,
-    "upperBackDepthMm": 69.16,
+    "lowerBackDepthMm": 50.66,
+    "upperBackDepthMm": 69.07,
     "samples": 344,
     "checkedPairs": [
       [
@@ -332,11 +360,39 @@
       [
         "Slipper",
         "Scales"
+      ],
+      [
+        "Sleeves",
+        "Skirt"
+      ],
+      [
+        "Sleeves",
+        "Lining"
       ]
     ],
     "gaitErrorMm": 0.36,
-    "minSeatedClearanceMm": 0.63,
-    "intersectingSamples": {}
+    "minSeatedClearanceMm": 1.74,
+    "intersectingSamples": {},
+    "peakRotationDegrees": {
+      "Petal_2": 4.171,
+      "Veil_2": 5.637,
+      "Part_2": 6.233,
+      "Brow-1_2": 6.764,
+      "Brow1_2": 5.046,
+      "Wisp_2": 14.712,
+      "Fringe-1_2": 13.817,
+      "Fringe1_2": 13.751,
+      "Clasp-1": 32.249,
+      "Clasp1": 32.215,
+      "Chain-1": 33.5,
+      "Chain1": 33.497,
+      "Earring": 17.204
+    },
+    "peakTranslationMm": {
+      "Dart-1": 7.712,
+      "Dart1": 7.639,
+      "Breath": 3.381
+    }
   },
   "scope": "抽检所列部件对，排除腰部与尾根的设计连接区。非逐帧穷举，未覆盖任意手动关节组合。"
 }

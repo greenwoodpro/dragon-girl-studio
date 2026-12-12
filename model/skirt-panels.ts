@@ -30,7 +30,8 @@ function cut(u: number, v: number) {
   const front = smooth(-.06, .86, cos(a))
   const phi = Math.atan2(sin(a), cos(a))
   const spread = smooth(.26, .67, v)
-  const thread = a - front * (.42 * v + .45 * v * v) - .095 * sin(a * 3) * v
+  const relax = smooth(.23,.62,v)
+  const thread = a - front * (.42 * v + .45 * v * v) * (1-.47*relax) - .074 * sin(a * 3) * v
   const grain = 12 * thread + .56 * sin(5 * thread + 1.7 * v) + .25 * sin(3 * a - 6 * v)
   const tuck = max(0, cos(grain)) ** 3
   const fold = .55 * sin(grain) - .74 * tuck + .33 * cos(7 * thread - .55) + .14 * sin(grain * 2 + .3)
@@ -44,10 +45,10 @@ function cut(u: number, v: number) {
   const train = v ** 2.8, wave = sin(PI * v), flare = smooth(.6, 1, v)
   const seam = exp(-square(u / .115))
   const ripple = sin(16 * a + .9) + .47 * sin(9 * a - .2)
-  const hem = 5.8 * ripple * smooth(.892, 1, v) - 11 * flare - seam * (1 - wave) * 8
+  const hem = 3.9 * ripple * smooth(.892, 1, v) + 2.5 * flare - seam * (1 - wave) * 6
   const y = 314 + 18 * cos(a + .38) * (1 - v) + (496 + hem) * v + 5 * sin(2 * a + wave) * wave
   const pinch = cos(a * 17 + v * 9) * smooth(.209, .05, v) * 1.25 * (1 - .6 * front)
-  const strength = (1.5 + 5.7 * v + spread * 6.7) * (1 - .63 * swags)
+  const strength = (1.5 + 5.7 * v + spread * 5.2) * (1 - .63 * swags)
   const gathers = pinch + strength * fold + drape * 2.25 - 2.2 * crease + 1.7 * smooth(.08,.21,v)
   const pool = smooth(.87, 1, v) * (9 + 6.4 * ripple)
   const r = 53 + 14 * smooth(0, .12, v) + 12 * wave + 125 * train + gathers + pool
@@ -58,25 +59,28 @@ function cut(u: number, v: number) {
   // These standing folds are part of the dress pattern, not extra strips over the skirt.
   // Compress the grain at the ridge, then let the excess length fall over both valleys.
   const side = u > .5 ? -1 : 1
-  const phase = tau * (4.75 * v + .27 * sin(PI * v) + .073 * side)
+  const phase = tau * (2.62 * v + .17 * sin(PI * v) + .073 * side)
   const crest = side < 0 ? .943 + .013 * v : .194 - .048 * v
   const k = (u - crest) * side / (.062 - .024 * v)
   const ridge = exp(-square(k * 1.76)), skirt = exp(-square(k * 1.02))
   const hang = smooth(.17,.335,v) * smooth(1,side < 0 ? .86 : .64,v)
   const curl = phase + k * .85 + .15 * sin(2*phase)
-  const reach = hang * (skirt * 10 + ridge * (21 + 11 * sin(curl)))
+  const reach = hang * (skirt * 6 + ridge * (8 + 3.8 * sin(curl)))
   const pleat = hang * ridge
   const frontCut = smooth(.545,.915,v) * smooth(.345,.128,u) * smooth(-.64,.17,cos(a))
   const grainX = (53+14*smooth(0,.12,v)+12*wave+125*train+pool)*sin(a)+19*train
-  const slope = smooth(48,94,grainX) * frontCut
-  const trainDepth = z - slope*(106 + 34*smooth(.765,1,v))
-  const point: P = [x + side * (reach + 6 * pleat * cos(curl)) + 8*slope,
-    y + pleat * (12.6 * cos(curl) + 3.6) + 5.2 * skirt * hang,
-    trainDepth + reach * .72 + pleat * (9 + 10 * cos(curl))]
+  const slope = smooth(36,116,grainX) * frontCut
+  const trainDepth = z - slope*(57 + 25*smooth(.765,1,v))
+  const point: P = [x + side * (reach + 2.6 * pleat * cos(curl)) + 8*slope,
+    y + pleat * (3.6 * cos(curl) + 2.6) + 2.1 * skirt * hang,
+    trainDepth + reach * .64 + pleat * (6 + 4 * cos(curl))]
   const tone = .88 + (.19 * fold - .29 * tuck + .072 * cos(grain * 2 - .9)) * (1 - .84 * swags)
     + drape * .235 - .20 * crease - .21 * exp(-square((v - .049) / .053)) - .085 * smooth(.86, 1, v)
     + .115 * pleat - .37 * hang * exp(-square((abs(k)-.57)*4.4)) - .28 * pleat * max(0,-cos(curl))
-  return { point, a, tone, anchor }
+  const pleating = smooth(.07,.34,v) * smooth(.956,.82,v)
+  const satin = .046*cos(2*grain+1.1*sin(6*v)) - .087*max(0,cos(3*grain+.48*sin(11*v)))**5
+  const tension = .112 * front * sin(4.2*phi*phi+v*72) * smooth(.49,.195,v)
+  return { point, a, tone: tone + pleating*satin - tension, anchor }
 }
 
 type Panel = (u: number, v: number, relief?: number) => Vertex
@@ -95,7 +99,7 @@ function flounce(u: number, t: number, relief = 0): Vertex {
   const [x, y, z] = point
   const swing = smooth(.29, 1, t) ** 1.48
   const crest = cos(5.3 * PI * u + .9 * t) + .25 * sin(10 * PI * u)
-  const fullness = (1.2 * t + 90 * swing + 7 * crest * t) * arch ** .75
+  const fullness = (1.2 * t + 51 * swing + 5.2 * crest * t) * arch ** .75
   const roll = smooth(.72, 1, t) * cos(11 * PI * u)
   const lift = 1.6 * smooth(0, .08, t) + .84 * t + relief + 2.3 * smooth(.23,.5,t)
   const p: P = [x - fullness + sin(a) * lift, y + roll * 3.6,
@@ -112,7 +116,7 @@ function lining() {
     const reveal = smooth(.57, 1, t)
     const depth = -10 - 3.6 * t + reveal * (23 + 10 * cos(flute)) + relief
     const radius = depth * (cos(a) < 0 && depth > 0 ? .25 : 1)
-    const bottom = lerp(y - 1.8, 819 + 6.4 * sin(flute) + 3.1 * sin(a * 12), t ** 4)
+    const bottom = lerp(y - 1.8, 824.8 + 4.1 * sin(flute) + 1.55 * sin(a * 12), t ** 4)
     const p: P = [x + radius * sin(a), bottom, z + radius * cos(a)]
     return [p, mix(0x9687ba, silk, .27 + .53 * t + .22 * cos(flute + .5)), bind(anchor)]
   }
@@ -148,6 +152,25 @@ function hem(panel: Panel, count: number, depth: number) {
   band(0, .0037, 0x847495)
   band(.029, .0056, 0x9f8fba)
   band(.055, .0032, 0xab9cc3)
+  const repeats=Math.round(count/3)
+  for(let i=0;i<repeats;i++){
+    const center=(i+.5)/repeats
+    for(const side of [-1,1]){
+      for(const stem of [false,true])surface('Lace',2,16,(u,t)=>{
+        const arch=sin(PI*t),base=stem?.065:.067
+        const x=stem?.112*arch**1.5:.42*t-.036*sin(2*PI*t)
+        const y=stem?.051*t:.017*arch+.015*t+.011*sin(2*PI*t)
+        const width=(.011+.017*arch)*(u-.5)
+        const [p,,w]=panel(center+(side*x+width)/repeats,1-depth*(base+y+.001*(u-.5)),1.73)
+        return [p,mix(0xab9ac0,silk,.24+.46*u+.09*arch),w]
+      })
+    }
+    surface('Lace',12,3,(u,t)=>{
+      const a=u*tau,r=sin(t*PI)
+      const [p,,w]=panel(center+.044*r*sin(a)/repeats,1-depth*(.091+.011*cos(a)*r),1.97+t*.48)
+      return [p,mix(0xa297b9,silk,.13+.74*t),w]
+    },true)
+  }
   for (const offset of [0,.5]) {
     surface('Lace', count*12, 2, (u,t) => {
       const thread = sin(tau*(count*u+offset))

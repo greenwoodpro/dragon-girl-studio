@@ -12,9 +12,7 @@ const nextConfig = {
       { key: 'Cache-Control', value: 'no-store' },
     ] }]
   },
-  images: {
-    unoptimized: true,
-  },
+  images: { unoptimized: true },
 }
 
 export default nextConfig

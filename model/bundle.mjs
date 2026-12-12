@@ -134,7 +134,7 @@ public/               模型、离线成品、原始三视图、云景与按钮�
 表情：${channels.length} 个命名通道，${report.expressions.length} 套组合。配方也保存在场景 extras.expressionPresets 中；通用查看器未必提供预设按钮。
 
 Khronos glTF Validator：${report.gltfValidator.numErrors} 个错误、${report.gltfValidator.numWarnings} 个警告。
-动作检查：${clips.samples} 个烘焙及收翼卷尾样本，${runtime.samples} 个实时与过渡样本；每次核查 ${clips.checkedPairs.length} 组部件对。另查两手各五指与掌缘的连通性、坐姿手指间隙、走跑踝关节轨迹、开背与后腰截面。Knees 取大腿至小腿网格，Feet 为脚踝到鞋口的外露皮肤，Slipper、Outsole 分别为鞋帮与细跟、鞋底与跟垫。两脚的皮肤与鞋沿对齐 ${clips.shoeRimVertices} 个边界点，站姿前掌及后跟最大离地偏差 ${clips.stanceContactErrorMm} 毫米。另查双鞋之间、鞋脚与裙布、发束与 Ear 耳廓的穿插。裙侧的褶边现属于 Satin 主裙，Ruffles 仅用于臂环花边。Sleeves 的两只袍袖分别为从臂环到垂摆的连续网格，另查其连接和绑定范围。
+动作检查：${clips.samples} 个烘焙及收翼卷尾样本，${runtime.samples} 个实时与过渡样本；每次核查 ${clips.checkedPairs.length} 组部件对。另查两手各五指与掌缘的连通性、坐姿手指间隙、走跑踝关节轨迹、开背与后腰截面。Knees 取大腿至小腿网格，Feet 为脚踝到鞋口的外露皮肤，Slipper、Outsole 分别为鞋帮与细跟、鞋底与跟垫。两脚的皮肤与鞋沿对齐 ${clips.shoeRimVertices} 个边界点，站姿前掌及后跟最大离地偏差 ${clips.stanceContactErrorMm} 毫米。另查双鞋之间、鞋脚与裙布、发束与 Ear 耳廓的穿插。裙侧的褶边现属于 Satin 主裙，Ruffles 仅用于臂环花边。Sleeves 是左右两片缠绕臂布，每片从上臂螺旋缠绕至肘侧垂摆，验证连接和绑定范围，并检查臂布与外裙 Skirt、衬里 Lining 的相交。实时衣发物理与分层拆解在预览及离线版中运行。另查 8 组前发、双臂扣饰、双腿链、耳坠及上衣随动的动画轨道、峰值和限幅；旋转峰值见 peakRotationDegrees，位移峰值见 peakTranslationMm。GLB 保留烘焙结果，不包含实时求解器。
 ${report.scope}
 
 —— 给二次开发者 ——

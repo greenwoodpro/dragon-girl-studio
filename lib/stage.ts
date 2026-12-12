@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { animator } from './animator'
+import { inspector } from './inspection'
 import { lightStage,shadeCharacter } from './lighting'
 import type { Settings,Update } from './performance'
 import { asset } from './assets'
@@ -23,6 +24,7 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
   controls.zoomSpeed=.76;controls.minDistance=.52;controls.zoomToCursor=true
   const mouse=new T.Vector2(),ray=new T.Raycaster(),aim=new T.Vector3(),destination=new T.Vector3()
   let actor:T.Group|null=null,player:ReturnType<typeof animator>|null=null
+  let breakdown:ReturnType<typeof inspector>|null=null
   let active=true,auto=false,preset=true,wasSeated=false,shot=-1,last=0,clock=0,dist=0,clicks=0
   let facing=heading(current().view),target=facing,turning=false
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -38,8 +40,10 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
     const close=1.69+.18*Math.abs(Math.sin(facing))+1.56*rear
     const motion=[1,2,3,5,6].includes(state.action)
     const shoeDistance=motion?Math.max(2.35,3.9/cam.aspect):Math.max(1.41,1.81/cam.aspect)
-    const d=state.footView?shoeDistance:face?Math.max(close,(1.4+.55*rear)/cam.aspect):framed
-    if(state.footView){
+    const spread=Math.max(2.56,3.34/cam.aspect)/(2*Math.tan(cam.fov*Math.PI/360))
+    const d=state.inspect?spread:state.footView?shoeDistance:face?Math.max(close,(1.4+.55*rear)/cam.aspect):framed
+    if(state.inspect)aim.set(0,sit?.835:.958,0)
+    else if(state.footView){
       const depth=sit?.49:.066
       aim.set(depth*Math.sin(facing),motion?.263:.16,depth*Math.cos(facing))
     }else if(face&&player){
@@ -53,7 +57,7 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
   function resize(){
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight)
     cam.aspect=w/h;cam.updateProjectionMatrix()
-    dist=Math.max(2.235,1.55/cam.aspect)/(2*Math.tan(cam.fov*Math.PI/360));controls.maxDistance=dist*1.9
+    dist=Math.max(2.235,1.55/cam.aspect)/(2*Math.tan(cam.fov*Math.PI/360));controls.maxDistance=dist*2.45
     renderer.setPixelRatio(Math.min(Math.max(1.4,window.devicePixelRatio),Math.sqrt(2350000/(w*h)),2))
     renderer.setSize(w,h,false);view(true);restAt=performance.now()+500
   }
@@ -91,6 +95,7 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
     pointers.delete(e.pointerId)
     const start=drag;drag=null
     if(e.type!=='pointerup'||!actor||!start||start.id!==e.pointerId||start.moved||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return
+    if(current().inspect)return
     move(e);ray.setFromCamera(mouse,cam)
     if(actor.children.some(o=>{
       if(!(o instanceof T.SkinnedMesh)||o.name==='Ink')return false
@@ -128,7 +133,7 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
     player=animator(actor,g.animations,()=>update({playing:false}))
     window.dragonLipSync=lipSync
     player.update(current(),0,mouse,facing)
-    shadeCharacter(actor);scene.add(actor)
+    shadeCharacter(actor);breakdown=inspector(actor);scene.add(actor)
     renderer.render(scene,cam);loaded()
   },undefined,reset)
   const previousPointer=new T.Vector2()
@@ -139,9 +144,14 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
     if(state!==lastState||!previousPointer.equals(mouse)){
       previousPointer.copy(mouse);lastState=state;restAt=t+1000
     }
-    if(!state.playing&&!auto&&!turning&&t>restAt)return
+    const split=state.inspect?state.separation:0
+    if(!state.playing&&!auto&&!turning&&breakdown?.value===split&&t>restAt)return
     if(dt<1/62)return
     last=t
+    if(breakdown&&breakdown.value!==split){
+      breakdown.tick(split,dt,reduce.matches)
+      canvas.dataset.split=breakdown.value.toFixed(3)
+    }
     if(state.shot!==shot||preset&&wasSeated!==(state.action===4))view()
     if(turning){
       const delta=wrap(target-facing)
@@ -165,7 +175,7 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
   renderer.setAnimationLoop(tick)
   return {
     capture(){scene.background=background;renderer.render(scene,cam);scene.background=null;const a=document.createElement('a');a.download='GPT-龙娘.png';a.href=canvas.toDataURL('image/png');a.click()},
-    dispose(){active=false;renderer.setAnimationLoop(null);observer.disconnect();player?.dispose();controls.dispose()
+    dispose(){active=false;renderer.setAnimationLoop(null);observer.disconnect();breakdown?.dispose();player?.dispose();controls.dispose()
       canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up)
       canvas.removeEventListener('keydown',key);canvas.removeEventListener('webglcontextlost',reset)
       if(window.dragonLipSync===lipSync)delete window.dragonLipSync

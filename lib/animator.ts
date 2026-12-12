@@ -5,6 +5,8 @@ import {unit,skirtRows,skirtBone,cascade,tailPath} from './rig'
 import {positionBack,positionSleeves} from './secondary'
 import {pattern} from './skirt'
 import {playback} from './playback'
+import {DrapeSolver} from './dynamics'
+import {FollowThrough} from './follow-through'
 
 export interface VoiceFrame { jawOpen?:number; round?:number; smile?:number }
 declare global {interface Window { dragonLipSync?:(frame:VoiceFrame|null)=>void }}
@@ -22,7 +24,7 @@ class Springs {
   }
 }
 export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
-  const spring=new Springs(),q:Rotations={}
+  const spring=new Springs(),solver=new DrapeSolver(),q:Rotations={}
   const bones:Record<string,T.Bone>={},facial:T.Mesh[]=[]
   root.traverse(node=>{
     if(node instanceof T.Bone){bones[node.name]=node;q[node.name]=node.quaternion}
@@ -30,7 +32,9 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
   })
   const player=playback(root,clips,bones,q,onEnd)
   const drapeBase=new Map(Object.values(bones).filter(b=>b.name.startsWith('Silk')).map(b=>[b.name,b.position.clone()]))
-  const ornaments=Object.keys(bones).filter(k=>k==='Earring'||k.startsWith('Pendant'))
+  const ornaments=Object.keys(bones).filter(k=>k.startsWith('Pendant'))
+  const follow=new FollowThrough()
+  const fitted=Object.fromEntries(['Breath','Dart-1','Dart1'].map(name=>[name,bones[name]?.position.clone()]))
   const angles=new T.Euler(0,0,0,'YXZ'),additive=new T.Quaternion()
   const morph:Record<string,number>={}
   facial.forEach(node=>Object.keys(node.morphTargetDictionary!).forEach(k=>morph[k]=0))
@@ -76,8 +80,9 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
       offset('Elbow'+s,-custom('fore'+id)*2.3-.23*reach,0,0)
       offset('Thigh'+s,-leg*1.25,0,0)
     }
+    solver.begin(delta,q.Root,bones.Root.position,state.hair,state.cloth,state.inertia)
     positionBack(q,{
-      sit:seated,lift:lift/unit,
+      solver,sit:seated,lift:lift/unit,
       flap:spring.move('flap',Number(state.wing)*Math.sin(time*1.54),dt,9),
       fold:T.MathUtils.clamp(spring.move('fold',1-state.spread,dt,9,.88),0,1),
       curl:spring.move('curl',state.curl,dt,10,.88),
@@ -88,14 +93,13 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
       const k=i/6,scale=cloth*k*(1-.61*seated),id='fall'+s+'_'+i
       const lag=(axis:'x'|'z')=>T.MathUtils.clamp(spring.move(id+axis,origin[axis],delta,19-11*k,.69)-origin[axis],-38,38)
       const twist=spring.move(id+'twist',s*turn*6+wind*5,delta,13-7*k,.63)
-      return [scale*(lag('x')*.69+2.7*Math.sin(1.83*time-k*3+s)),scale*(lag('z')*.82+twist)]
-    })
-    for(const s of [-1,1]){
-      for(let i=0;i<3;i++){
-        const t=time*1.88-i*.56+s*.86
-        const d=spring.move('fringe'+s+i,hair*(.021*Math.sin(t)*move+.032*wind+.017*turn),delta,10-i,.61)
-        offset('Fringe'+s+'_'+i,d-head.x*.22,d-head.y*.19,d*.72)
-      }
+      return [scale*lag('x')*.42,scale*(lag('z')*.5+twist*.44)]
+    },solver)
+    const respiration=.86*Math.sin(1.21*time-.41)+.14*Math.sin(2.42*time-.28)
+    const fittedOffsets=follow.solve(q,bones.Root.position.clone().divideScalar(unit),delta,respiration,hair*state.inertia,cloth*state.inertia)
+    for(const [key,[x,y,z]] of Object.entries(fittedOffsets)){
+      const base=fitted[key]
+      if(base)bones[key].position.set(base.x+x*unit,base.y-y*unit,base.z+z*unit)
     }
     const fit=adjustLeg||blending?pattern(q,lift/unit,seated,time,move*.48):null
     for(let row=1;row<skirtRows.length;row++){
@@ -112,6 +116,7 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
         p.x+=unit*d;p.z+=unit*d*.47*Math.sin(i*Math.PI/4)
       }
     }
+    solver.skirtStep(bones)
     for(const key of ornaments){
       const d=spring.move(key,cloth*(.054*Math.sin(time*2.4+key.length)*move+.15*wind+.064*turn),delta,11,.57)
       offset(key,-Math.abs(d),0,d)

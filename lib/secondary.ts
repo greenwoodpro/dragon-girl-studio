@@ -5,7 +5,9 @@ import {type Rotations,aim,between,relative,rotation,torsoFrame,legPoints} from 
 const {clamp,lerp,smoothstep}=MathUtils
 const {min,max,sin,cos,sqrt}=Math
 const up=new Vector3(0,1,0),forward=new Vector3(0,0,1)
+import type {DrapeSolver} from './dynamics'
 export interface BackDrive {
+  solver?:DrapeSolver
   lift:number
   sit:number
   flap:number
@@ -106,8 +108,14 @@ export function positionBack(q:Rotations,drive:BackDrive){
     const twist=swept.clone().applyQuaternion(head).sub(swept)
     const goals=path.map((p,i)=>{
       const v=between(chest,p),soft=smoothstep(i,0,5)
-      const f=lerp(hair[i]||0,hair[max(0,i-1)]||0,.36*lane)
-      v.addScaledVector(twist,(prefix==='Mantle'?.28:.56)*(1-soft))
+      const f=lerp(hair[i]||0,hair[max(0,i-1)]||0,.29*lane)
+      if(prefix==='Nape'){
+        v.addScaledVector(twist,.18*(1-soft))
+        v.x+=clamp(f*.4+gravity.x*i*2,-4,4)
+        v.z+=clamp(gravity.z*i*4,-12,1.3)
+        return v
+      }
+      v.addScaledVector(twist,(prefix==='Mantle'?.28:.48)*(1-soft))
       v.x+=f*(1+.15*lane)+gravity.x*(root.y-v.y)*(.22+.15*soft)
       v.z+=.28*f+clamp(gravity.z*soft*41,-16,13)
       if(prefix==='Mantle'){
@@ -117,7 +125,14 @@ export function positionBack(q:Rotations,drive:BackDrive){
       }
       return v
     })
+    drive.solver?.project(prefix,path,goals,orientation,center)
     follow(q,prefix,path,root,new Quaternion(),goals,(p,i)=>{
+      if(prefix==='Nape'){
+        const depth=path[i][2]
+        p.z=clamp(p.z,depth-11,depth+1.6)
+        if(i>=5) for(const c of obstacles.slice(wings.length))clearCapsule(p,c,-1,5)
+        return
+      }
       for(const c of obstacles){
         for(let j=-2;j<=2;j++)clearCapsule(p,c,-1,i>4?15:17,j*span*.57)
       }
@@ -138,8 +153,12 @@ export function positionBack(q:Rotations,drive:BackDrive){
 
 type SleeveResponse=(side:number,index:number,origin:Vector3)=>[number,number]
 
-export function positionSleeves(q:Rotations,sit:number,travel:number,response?:SleeveResponse){
+export function positionSleeves(q:Rotations,sit:number,travel:number,response?:SleeveResponse,solver?:DrapeSolver){
   const {orientation,center}=torsoFrame(q)
+  const left=legPoints(q,-1),right=legPoints(q,1)
+  const support=smoothstep(Math.max(Math.abs(left.knee.x),Math.abs(right.knee.x)),40,79)
+  const bend=smoothstep(Math.max(Math.abs(left.knee.z),Math.abs(right.knee.z)),63,112)
+  const transition=4*sit*(1-sit)
   for(const s of [-1,1]){
     const path=sleevePath(s),base=armBase(s)
     const arm=orientation.clone().multiply(q['Arm'+s])
@@ -154,9 +173,10 @@ export function positionSleeves(q:Rotations,sit:number,travel:number,response?:S
       const v=between(path[0],station),k=i/(path.length-1)
       const [x,z]=response?.(s,i,elbow)??[0,0]
       v.x=v.x*(1-.9*reach)+s*sit*24*k+x
-      v.z+=z-travel*(5*k+14*smoothstep(i,1,3))+13*sit*k
+      v.z+=z-travel*(5*k+14*smoothstep(i,1,3)+10*smoothstep(i,0,2)*(1-smoothstep(i,3,5)))+13*sit*k
       return v.add(elbow)
     })
+    solver?.project('Drape'+s,path,goals)
     // The long side is supported by the elbow, not the wrist. Project the free length
     // against the hand and skirt in the gravity frame before returning to arm space.
     follow(q,'Drape'+s+'_',path,elbow,arm,goals,(p,i)=>{
@@ -165,15 +185,19 @@ export function positionSleeves(q:Rotations,sit:number,travel:number,response?:S
       const spread=depth**2.8
       const lap=smoothstep(depth,.025,.28)
       const flare=smoothstep(y,418-47*sit,664-106*sit)
-      const sideTrain=s<0?67*flare:0
+      const sideTrain=(s<0?49*flare:0)+13*smoothstep(y,399-47*sit,504-50*sit)
       const hem=72+135*spread+(14+25*sit+14*travel)*lap
       const depthOffset=p.z+53*spread-66*sit*lap
-      const contact=sqrt(max(0,1-(depthOffset/(hem+42))**2))
+      const contact=sqrt(max(0,1-(depthOffset/(hem+53))**2))
+      const lean=smoothstep(Math.abs(q.Hips.z),.015,.032)
+      const room=Math.max(54*support,52*lean,20*bend)*(1-sit)+43*sit+42*transition
       const width=(hem+sideTrain)*contact+19+spread*s*19+10*smoothstep(y,414,496)
+        +room*smoothstep(y,305-45*sit,427-56*sit)
+        +24*travel*smoothstep(y,397,512)+11*smoothstep(y,430,513)
       p.x=s*max(p.x*s,width,57)
       if(i<=3){
-        clearCapsule(p,hand,-1,29,-7*s)
-        clearCapsule(p,hand,-1,i===3?33:20,9*s)
+        clearCapsule(p,hand,-1,29+5*travel,-7*s)
+        clearCapsule(p,hand,-1,(i===3?33:20)+5*travel,9*s)
       }
     })
   }

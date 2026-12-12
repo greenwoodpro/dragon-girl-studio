@@ -1,14 +1,16 @@
 import {type P,type Morph,PI,surface,sin,cos,exp,pow,abs,clamp,sqrt,lerp,smooth,max,mix,lock,cord,bead,tassel,knot,tau,jewel,joint} from './mesh'
 
+import {hairPivot} from '../lib/rig'
+
 const head='Head'
 const skin=0xffefe9
 const gaussian=(x:number,r:number)=>exp(-((x/r)**2))
 const cheeks=(x:number,y:number)=>gaussian(abs(x)-23,11)*gaussian(y-117,5.8)
 const shape=[
   [37,.01,-7,1],[43,24,-6,31],[57,40,-5,46],[76,46,-4,52.2],[92,45.4,-3,50.2],
-  [100,43.9,-2,47.3],[106,42.6,-1.9,46],[111,41.4,-1,45.5],[117,39.4,0,45.2],
-  [122,36,3.3,40.7],[126,31.5,7.9,35.3],[130,25.4,13.5,28.8],[134,19.1,19.1,21.2],
-  [138,12.1,25.7,12.8],[141.5,5.6,31,6.25],[143,1.87,34,2.1],[143.45,.03,35.2,.04]
+  [100,43.6,-2,47.2],[106,42.5,-1.9,45.4],[111,40.9,-1,45],[117,38.3,0,45.1],
+  [122,33.7,3.3,40.5],[126,28.85,7.9,35.5],[130,23.5,13.5,29.7],[134,17.58,19.1,22.3],
+  [138,11.5,25.7,14.9],[141.5,5.82,32,7.3],[143,2.46,35.9,2.5],[143.45,.03,37.6,.04]
 ]
 function profile(y:number){
   let i=1;while(i<shape.length-1&&shape[i][0]<y)i++
@@ -17,9 +19,10 @@ function profile(y:number){
 }
 function depth(x:number,y:number){
   const [rx,c,rz]=profile(y)
-  const bridge=gaussian(x,4.65)*gaussian(y-113.4,6.7)*1.86
-  const corner=y-116.86
-  const tip=gaussian(x,3.61)*max(0,1-Math.hypot(corner,.31)/(corner<0?7.2:4.25))**1.18*6.34
+  const bridge=gaussian(x,4.3)*gaussian(y-112.6,7.6)*2.34
+  const corner=y-116.15
+  const tip=gaussian(x,3.88)*max(0,1-Math.hypot(corner,.25)/(corner<0?8.5:3.85))**1.12*7.66
+    -gaussian(x,4.25)*gaussian(y-120.5,1.64)*.86
   const lips=gaussian(x,6.5)*(1.04*gaussian(y-127.8,1.56)+.85*gaussian(y-130.8,1.53)-.65*gaussian(y-133.7,1.67))
   const socket=gaussian(abs(x)-19,12.4)*gaussian(y-104.4,6.83)*2.93
   return c+rz*pow(max(0,1-(x/rx)**2),.39)+bridge+tip+lips-socket
@@ -76,7 +79,7 @@ export function portrait(){
     const x=(u-.5)*8.45,a=cos(PI*x/10.8),y=128.9+a*.21
     return [[x,y,depth(x,y)+.27],0xfffbf9,head,{jawOpen:[x*.52,a*(v*1.65-2),.85],smile:[x*.82,-3*(1-a),-.45*(1-a)],round:[-x*.5,0,-1.2],pout:[-x*.49,1.8-3.2*a,.35]}]
   })
-  const earring=joint('Earring',head,[58,100,15])
+  const earring=joint('Earring',head,hairPivot([58,100,15]))
   cord('Filigree',[[46,71,-5],[54,82,8],[57.5,94,14],[58,100,15]],1.38,0x8b7ba6,head)
   bead([51,85.5,11],7.3,head,0x927fae,10.7,7)
   knot([55.5,85.5,16.5],13.6,head,.73,-.09)
@@ -88,7 +91,7 @@ export function portrait(){
 function eye(s:number){
   const blink=s>0?'blinkL':'blinkR'
   const line=0x48334d
-  const lid=(x:number)=>107.64-.127*(x-18.7)
+  const lid=(x:number)=>107.18-.165*(x-18.7)
   const eyeZ=(x:number,y:number)=>depth(x,y)+.91+1.35*gaussian(x-18,10)*gaussian(y-106,7)
   function deformation(x:number,y:number,z:number,iris=false,liner=false):Morph{
     const lineY=lid(x)+1.55-3.1*gaussian(x-18,8),dy=lineY-y
@@ -101,7 +104,7 @@ function eye(s:number){
     return [[x*s,y,z],mix(0xb8a5c7,0xfffcfe,smooth(0,.4,v)),head,deformation(x,y,z)]
   })
   surface('Eyes',76,22,(u,v)=>{
-    const a=tau*u,x=18.9+6.13*sin(a)*v,y=107.16-5.64*cos(a)*v,z=eyeZ(x,y)+.56+.4*(1-v*v)
+    const a=tau*u,x=18.9+5.85*sin(a)*v,y=106.83-5.28*cos(a)*v,z=eyeZ(x,y)+.56+.4*(1-v*v)
     const shimmer=.086*cos(28*a+.41*sin(7*a))+.055*sin(17*a+2*v)
     const pupil=Math.hypot((x-18.9)/1.65,(y-106.94)/2.48)
     let c=mix(0x5c497d,0xd3c7f4,smooth(102,112,y)+shimmer*v)

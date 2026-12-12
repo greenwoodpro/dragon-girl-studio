@@ -4,8 +4,9 @@ import {
 } from './mesh'
 import { sleevePath } from '../lib/rig'
 import { skirtPanels } from './skirt-panels'
+import { setting } from './finery'
 
-const silk = 0xfffdff, metal = 0xaa99bd
+const silk = 0xfffdff
 const silver = 0x867494
 
 function silkTassel(p: P, radius: number, length: number, w: Bind) {
@@ -76,43 +77,45 @@ export function gown() {
 function robeSleeve(s:number){
   const upper='Arm'+s,elbow='Elbow'+s
   const drape=chain('Drape'+s+'_',upper,sleevePath(s))
-  const count=64,begin=20,end=52,rows=90
+  // A single open bias strip on each arm. Consecutive turns nest radially;
+  // the free panel grows from the last half turn, sharing its seam indices.
+  const count=144,begin=112,end=144,rows=90
   const sleeve=(u:number,t:number):Vertex=>{
-    const a=PI/2-tau*u,outer=sin(a),face=cos(a)
-    const open=smooth(.08,.99,t),sag=smooth(.23,.84,t)
-    const fold=6*a-.63*sin(4.3*t)-.94*t
-    const wave=3.36*PI*t+.76*sin(a)+s*.18
-    const gathers=cos(fold)+.46*cos(2*fold-.8)
-    const r=18.4+11.6*open+(1.12+1.72*open)*gathers+(1.2+4.2*sag)*sin(wave+1.2*a)
-    const p:P=[s*(66.2+32.1*t+outer*r*.94+5*sag*smooth(-.32,-.93,outer)),
-      221+88*t-outer*r*.36+open*(6.1*cos(3*a+.6*t)+2.8*gathers)+4.8*open*cos(wave)*face,
-      1.5+8.2*t*t+face*r]
-    const train=smooth(.18,begin/count,u)*smooth(.958,end/count,u)
-    const hang=smooth(.3,.94,t)*train
-    const w:Bind={a:[upper,elbow,smooth(.37,.91,t)],b:drape(.07*sag),t:hang}
-    const value=.817+.139*cos(fold)+.109*sin(wave+1.2*a)-.12*cos(2*fold)-.17*(1-t)**6
-    return [p,mix(0x9f90c4,silk,value),w]
+    const a=PI/2-tau*(2.25*u-.4375),outer=sin(a),face=cos(a)
+    const open=smooth(.41,1,u), edge=smooth(.64,1,t)
+    const fold=5*a+.43*t+.17*s+.53*sin(2*a-.7)
+    const gather=cos(fold)+.26*sin(2*fold)
+    const flare=1.8*edge+open*(1.36+2.5*t)
+    const cuff=(1-smooth(.366,.495,u))*(1-t)**1.9
+    const width=17.85+3.04*t+flare+(1.24+open*1.3)*gather+edge*1.7*sin(3*a+.8)
+    const r=lerp(width,17.76,cuff)
+    const sweep=-8.7*sin(a+.28)+4.9*cos(2*a-.42)+open*3.4*sin(3*a+.6)
+    const drop=lerp(63.6*u+31.8*t+sweep*(.42+.58*smooth(.055,.38,u)),6.24+7.4*u,cuff)
+    const p:P=[s*(64.2+.397*drop+outer*r*.928),212+drop-outer*r*.368,
+      1.2+8.8*(drop/99)**2+face*r]
+    const hang=smooth(.59,.89,u)*smooth(.28,1,t)
+    const w:Bind={a:[upper,elbow,smooth(42,79,drop)],b:drape(.07),t:hang}
+    const value=.84+.11*gather+.048*sin(a+t*2)-.43*(1-t)**4+.14*edge-.24*smooth(.84,.99,t)
+    return [p,mix(0x9785af,silk,value),w]
   }
   const fall=(u:number,t:number):Vertex=>{
     const [top,color,w]=sleeve(lerp(begin,end,u)/count,1)
     if(t===0)return [top,color,w]
-    const join=smooth(0,.25,t),edge=(2*u-1)**4,free=smooth(0,.18,t)
-    const ripple=tau*(3.12*t+.22*u+.087*sin(PI*t))+s*.19
-    const grain=5*PI*u-.71*sin(t*5.2)-.32*t
-    const g=cos(grain)+.27*cos(2*grain)
-    const flare=(6+15*smooth(.15,.64,t))*(.24+.76*edge)
-    const x=98+12*smooth(0,.58,t)+34*t*t+(u-.32)*(26+12*t)-7*cos(tau*u-1.45)
-      +.73*flare*sin(ripple)+4.4*g
-    const z=19-55*u-5*t+flare*cos(ripple)+g*(5+3*t)
-    const finish=535+75*sin(PI*u)+11*sin(3*PI*u+.82)-27*u
-    const y=lerp(top[1],finish,t)+free*(flare*.93*cos(ripple)+4.7*g+3.2*sin(t*14+u*PI))
+    const join=smooth(0,.19,t),edge=(2*u-1)**4
+    const grain=tau*(2.08*u-.118*sin(t*3.1)-.067*t)
+    const fold=cos(grain)-.18*cos(2*grain+.15)
+    const ripple=tau*(3.38*t+.27*u+.047*s+.077*sin(5.7*t))
+    const ruffle=(5+12.1*smooth(.03,.52,t))*edge
+    const x=89+45*t+(u-.4)*(18+12*t)+(9+3.9*t)*fold+ruffle*sin(ripple)
+    const z=25-(58+21*t)*u+5*sin(3.15*t)+ruffle*.61*cos(ripple)
+    const finish=596+46*sin(PI*u)+9*sin(3*PI*u+.82)-49*u
+    const y=lerp(top[1],finish,t)+join*(ruffle*.77*cos(ripple)+3.5*fold)
     const p:P=[lerp(top[0],s*x,join),y,lerp(top[2],z,join)]
-    const shadow=.27*edge*Math.max(0,-cos(ripple))+.18*Math.max(0,-g)
-    const tone=.83+.12*g+.102*sin(ripple+.6*u)-shadow-.079*cos(grain*2)+.064*edge
-    return [p,mix(color,mix(0x9d8abd,silk,tone),free),drape(.07+.82*t)]
+    const shadow=.36*edge*Math.max(0,-cos(ripple))+.23*Math.max(0,-fold)
+    const tone=.92+.135*fold+.08*sin(ripple+.6*u)-shadow-.1*edge
+    return [p,mix(color,mix(0x9381ac,silk,tone),join),drape(.07+.91*t)]
   }
-  // Reuse the bell's inner half-ring. There is no separate strip or wrist attachment.
-  const seam=surface('Sleeves',count,40,sleeve,true,s>0)
+  const seam=surface('Sleeves',count,19,sleeve,false,s>0)
   const tri=groups.get('Sleeves')!.tri
   let last=seam+begin
   for(let i=1;i<=rows;i++){
@@ -130,26 +133,16 @@ function robeSleeve(s:number){
     const curve=Array.from({length:n+1},(_,i)=>sample(i/n)[0])
     cord('Lace',curve,r,(a)=>mix(silver,silk,.34+.29*cos(a)),t=>sample(t)[2],6,n)
   }
-  piping(u=>sleeve(((end+u*(count-end+begin))/count)%1,1),count-end+begin,1.02)
-  for(const k of [0,1])piping(t=>fall(k,t),rows,.9)
-  piping(u=>fall(u,1),end-begin,.91)
+  piping(u=>sleeve(u*begin/count,1),begin,.86)
+  piping(t=>sleeve(1,t),24,.74)
+  for(const k of [0,1]){
+    piping(t=>fall(k,t),rows,1.02)
+    piping(t=>fall(k? .973 : .027,t),rows,.39)
+  }
+  piping(u=>fall(u,1),end-begin,1.04)
 }
 
 function sleeve(s:number){
   robeSleeve(s)
-  const shoulder='Arm'+s
-  lock('Satin',[[s*63,211,0,17],[s*65,218,0,19.5],[s*68,225,1,20.6],[s*71,232,2,19.3]],(a,t)=>mix(0xbfaed8,silk,.61+.19*sin(8*a+t)),shoulder,{u:40})
-  surface('Ruffles',64,9,(u,t)=>{
-    const a=u*tau,r=18.55+4.5*t+t*1.93*cos(10*a+.61*t)
-    return [[s*(65+6*t+.93*r*sin(a)),217+15*t-.36*r*sin(a)+t*t*2.4*cos(10*a),1+r*cos(a)],
-      mix(0xa08ebd,silk,.7+.19*cos(10*a)+.15*t),shoulder]
-  },true,s<0)
-  for(let j=0;j<16;j++){
-    const a=tau*j/16
-    bead([s*(65+17*sin(a)),216-7*sin(a)+2*cos(j*PI),20*cos(a)],2.8,shoulder)
-  }
-  jewel([65*s,221,20],4.4,shoulder)
-  knot([s*78,213,15.5],8.2,shoulder,s*.86,-.23)
-  cord('Filigree',[[s*77,218,14],[s*82,231,16],[s*87,238,14]],.97,metal,shoulder)
-  jewel([s*87,239,14],2.67,shoulder)
+  setting(s,'arm')
 }

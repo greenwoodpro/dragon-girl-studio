@@ -33,10 +33,10 @@ export function shadeCharacter(model:T.Group){
         vec3 tint = mix(${porcelain?'vec3(.91,.77,.82)':skin?'vec3(.85,.69,.75)':hair?'vec3(.62,.59,.78)':'vec3(.56,.52,.74)'}, vec3(1.076,1.046,1.03),ramp);
         vec3 shine = min(vec3(.5),reflectedLight.directSpecular)*${metal?'0.36':hair?'0.21':'0.14'};
         outgoingLight = diffuseColor.rgb*tint + shine + sideGlow*vec3(.15,.13,.2);
-        ${fabric?`vec3 silkLight = mix(vec3(.66,.62,.81),vec3(1.0,.992,1.0),ramp);
-          outgoingLight = diffuseColor.rgb * silkLight + shine * .31 + sideGlow * vec3(.04,.036,.055);`:''}
-        ${folded?`if (!gl_FrontFacing) outgoingLight *= ${tag==='Sleeves'?'vec3(.945,.925,.97)':'vec3(.75,.70,.86)'};
-          outgoingLight *= 1.-.25*smoothstep(.38,.92,sideGlow);`:''}
+        ${fabric?`vec3 silkLight = mix(vec3(.725,.688,.823),vec3(1.042,1.035,1.051),ramp);
+          outgoingLight = diffuseColor.rgb * silkLight + shine * .32 + sideGlow * vec3(.052,.049,.061);`:''}
+        ${folded?`if (!gl_FrontFacing) outgoingLight *= vec3(.839,.81,.909);
+          outgoingLight *= 1.-.29*smoothstep(.38,.92,sideGlow);`:''}
         ${tag==='Lace'?'outgoingLight = diffuseColor.rgb * (.82+.17*ramp) + shine * .12;':''}
         ${hair?`outgoingLight = diffuseColor.rgb * mix(vec3(.67,.62,.83),vec3(1.015,1.,1.03),ramp) + shine*.34;
           outgoingLight *= 1.-.19*smoothstep(.25,.9,sideGlow);`:''}

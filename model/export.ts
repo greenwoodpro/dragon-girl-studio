@@ -1,10 +1,11 @@
 import {Document,NodeIO, type TypedArray} from '@gltf-transform/core'
-import {BufferGeometry,Float32BufferAttribute, Matrix4,Quaternion} from 'three'
+import {BufferGeometry,Float32BufferAttribute, Matrix4,Quaternion,Vector3} from 'three'
+import {FollowThrough} from '../lib/follow-through'
 import {world,bones,groups,scale} from './mesh'
 import {seat} from './seat'
 import {body} from './body'
 import {portrait} from './portrait'
-import {hair} from './hair'
+import {hair,maneRange} from './hair'
 import {dragon} from './dragon'
 import {gown} from './couture'
 import {sample} from './motion'
@@ -61,6 +62,7 @@ async function build(){
       .setAttribute('JOINTS_0',attr('VEC4',new Uint8Array(indices))).setAttribute('WEIGHTS_0',attr('VEC4',new Uint8Array(weights)).setNormalized(true))
       .setIndices(attr('SCALAR',g.w.length>65535?new Uint32Array(g.tri):new Uint16Array(g.tri)))
     const mesh=doc.createMesh(name).addPrimitive(prim)
+    if(name==='SilverHair')mesh.setExtras({maneRange})
     if(g.d.size){
       for(const [k,d] of g.d){targets.add(k);const deltas=new Float32Array(g.p.length);deltas.set(d);prim.addTarget(doc.createPrimitiveTarget(k).setAttribute('POSITION',attr('VEC3',deltas)))}
       mesh.setWeights(Array(g.d.size).fill(0)).setExtras({targetNames:[...g.d.keys()]})
@@ -74,6 +76,14 @@ async function build(){
     const input=attr('SCALAR',new Float32Array(times.map(v=>v*periods[i])))
     const fixed=attr('SCALAR',new Float32Array([0,periods[i]]))
     const frames=times.map(t=>sample(i,t))
+    const follow=new FollowThrough()
+    // Warm up a complete cycle before recording the secondary joints.
+    for(let j=-steps;j<=steps;j++){
+      const k=j<0?steps+j:j,frame=frames[k]
+      const breath=Math.sin(2*Math.PI*times[k]-.41)*Math.min(1,periods[i]/3.2)
+      const root=new Vector3(...frame.displacement).divideScalar(scale)
+      Object.assign(frame.offsets,follow.solve(frame.q,root,periods[i]/steps,breath))
+    }
     function channel(k:string,path:'translation'|'rotation'|'scale',values:number[][]){
       const constant=values.every(v=>v.every((n,j)=>Math.abs(n-values[0][j])<1e-7))
       const data=constant?[values[0],values[0]]:values

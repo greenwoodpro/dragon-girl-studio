@@ -6,8 +6,8 @@ import './globals.css'
 
 const geist = Geist({subsets:['latin'], variable:'--type-geist'})
 export const metadata: Metadata = {
-  title: 'GPT 龙娘 · 3D 角色展示',
-  description: '旋转查看依据三视图重建的 GPT 龙娘，组合 11 段动作与 16 套表情，阅读制作手记，下载 GLB 模型、离线交互成品和全部工程文件。',
+  title: 'GPT 龙娘 · 3D 角色工作室',
+  description: '对照三视图查看龙娘造型，分层拆解长发、龙角、翼尾与垂坠臂布。组合 11 段动作与 16 套表情，下载 GLB、离线交互版与 ZIP 工程。',
   icons: { icon: '/knot.svg' },
 }
 export const viewport: Viewport = { colorScheme:'light', themeColor:'#efecff', width:'device-width', initialScale:1 }

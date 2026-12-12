@@ -57,8 +57,10 @@ export function pattern(q:Rotations,height:number,seated:number,phase:number,act
       let dx=side*splay+drift+openSlit,dz=along+wind*(3*cos(a+phase)-7)
       let dy=-lift*(front>.05?.92:.64)-abs(drift)*.37
       if(y>706){
-        const train=side>.5&&front>=0?MathUtils.smoothstep(1-activity,.18,.62):0
-        dy=min(dy,height-8+8*train)
+        const rim=new Vector3(19+side*212+dx,345-830,front*174-53+dz).applyQuaternion(q.Hips)
+        const contact=height+rim.y+485
+        const walking=MathUtils.smoothstep(activity,.38,1.32)
+        dy=min(dy,contact-1.2-walking*6)
       }
       const panel=abs(front)<.01?0:front>0?1:-1
       const targetY=panel===1?yFront-(center?0:k*13):panel===0?ySide:yBack

@@ -2,7 +2,7 @@ import { CatmullRomCurve3, Color, ExtrudeGeometry, Vector3 } from 'three'
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
 import { DOMParser } from 'linkedom'
 import { readFileSync } from 'node:fs'
-import { floorLine,unit } from '../lib/rig'
+import { floorLine,unit,portraitScale } from '../lib/rig'
 
 export type P = [number, number, number]
 type BonePair = [string, string, number]
@@ -33,12 +33,15 @@ export function put(name:string,[p,c,w,d]:Vertex){
   if(!groups.has(name)) groups.set(name,{p:[],c:[],tri:[],w:[],d:new Map()})
   const bucket=groups.get(name)!
   const at=bucket.w.length
-  bucket.p.push(...world(p));bucket.w.push(w)
+  // Stretch the entire portrait about the chin, including the hairline and ear jewellery.
+  const portrait=p[1]<145 && (w==='Head'||w==='Earring'||name==='SilverHair')
+  const height=portrait?portraitScale:1
+  bucket.p.push(...world([p[0],145+(p[1]-145)*height,p[2]]));bucket.w.push(w)
   color.setHex(c);bucket.c.push(Math.round(color.r*255),Math.round(color.g*255),Math.round(color.b*255),255)
   if(d)for(const [key,v] of Object.entries(d)){
     if(!bucket.d.has(key)) bucket.d.set(key,new Array(at*3).fill(0))
     const a=bucket.d.get(key)!;while(a.length<at*3)a.push(0)
-    a.push(v[0]*scale,-v[1]*scale,v[2]*scale)
+    a.push(v[0]*scale,-v[1]*scale*height,v[2]*scale)
   }
   return at
 }
@@ -88,8 +91,8 @@ export function bead(p:P,r:number,w:Bind,c=0xfffaff,y=r,z=r,name='Pearl'){
 }
 export function jewel([x,y,z]:P,r:number,w:Bind,length=1.56){
   const diamond:P[]=[[x,y-r*length,z],[x+r,y,z],[x,y+r*length,z],[x-r,y,z],[x,y-r*length,z]]
-  for(let i=0;i<4;i++)cord('Filigree',[diamond[i],diamond[i+1]],r*.15,0xb8a8ca,w,6,1)
-  surface('Amethyst',4,2,(u,v)=>[[x+r*.8*sin(tau*u)*sin(PI*v),y-length*r*.8*cos(tau*u)*sin(PI*v),z+v*r],mix(0x734fb8,0xeedfff,.25+.55*u+.2*v),w],true)
+  for(let i=0;i<4;i++)cord('Filigree',[diamond[i],diamond[i+1]],r*.145,0x897c99,w,6,1)
+  surface('Amethyst',8,4,(u,v)=>[[x+r*.76*sin(tau*u)*sin(PI*v),y-length*r*.8*cos(tau*u)*sin(PI*v),z+v*r],mix(0x8e7ba3,0xfffbff,.28+.34*v+.18*cos(3*tau*u+v*5)+.19*sin(tau*u)),w],true)
   bead([x-r*.19,y-r*.3,z+.81*r],r*.13,w)
 }
 Object.assign(globalThis,{DOMParser})

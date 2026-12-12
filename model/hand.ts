@@ -27,8 +27,10 @@ export function buildHand(s:number,wrist:number){
       const knuckle=.5-.5*cos(i*PI/2)
       const z=lerp(cos(a),side?0:Math.sign(cos(a))*(1-.28*u*u),smooth(0,19,d))*h
       const l=end?depth(u)+knuckle-.65:d+(depth(u)-27)*smooth(13,26,d)
-      const color=mix(0xf6b8b7,skin,.84+.1*cos(a)-.25*Number(end)*knuckle)
-      return put('Skin',[point(x,l,z-.52*u*u),color,hand])
+      const palm=sin(PI*d/28), pad=Math.exp(-(((u+.56)/.47)**2))*palm
+      const relief=cos(a)>0?.42*knuckle*smooth(4,22,d):.44*palm-1.26*pad
+      const color=mix(0xf0a6ac,0xffebe1,.88+.09*cos(a)-.16*Number(end)*knuckle-.17*pad)
+      return put('Skin',[point(x,l,z-.75*u*u+relief),color,hand])
     })
     bridge(rows[rows.length-1],row,d===10||d===16)
     rows.push(row)
@@ -60,9 +62,11 @@ export function buildHand(s:number,wrist:number){
       const ring=Array.from({length:12},(_,k)=>{
         const theta=k*PI/6-(j===0?5:2)*PI/6
         const nail=v>.765&&v<.978&&cos(theta)>.48&&abs(v-.881)+.035*abs(sin(theta))<.139
-        const pigment=mix(skin,0xf3aaa7,.1+v*.39+.08*sin(PI*v*5)-.084*cos(theta))
-        const color=nail?mix(0xf4bacc,0xffeff1,.24+.58*(v>.921?1:0)+.13*cos(theta)):pigment
-        return put('Skin',[at(v,r*w*sin(theta),r*w*cos(theta)+(nail?.13:0)),color,weights(v)])
+        const crease=(v===.47||v===.73)&&cos(theta)<0
+        const pigment=mix(skin,0xe8999d,.07+v*.38+.07*sin(PI*v*5)-.084*cos(theta)+(crease?.13:0))
+        const color=nail?mix(0xf0b1bb,0xfff4f6,.21+.44*Number(v>.921)+.25*cos(theta)):pigment
+        const depth=r*w*(.97+.058*sin(PI*v*4)-(crease?.11:0))
+        return put('Skin',[at(v,r*w*(1-.066*v)*sin(theta),depth*cos(theta)+(nail?.15:0)),color,weights(v)])
       })
       bridge(prev,ring);prev=ring
     }

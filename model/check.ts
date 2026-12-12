@@ -7,7 +7,7 @@ import {defaults,takes,expressions as labels,faces} from '../lib/performance'
 import {animator} from '../lib/animator'
 import {positionBack} from '../lib/secondary'
 import {legPoints,type Rotations} from '../lib/kinematics'
-import {unit,cascade,tailPath} from '../lib/rig'
+import {unit,cascade,tailPath,forelocks} from '../lib/rig'
 import {stepTarget} from './gait'
 
 const verbose=process.argv.includes('--detail')
@@ -23,6 +23,7 @@ const pairings=[
   ['Feet','Slipper'],['Feet','Outsole'],['Feet','Satin'],['Feet','Lining'],
   ['Slipper','Satin'],['Slipper','Lining'],['Outsole','Satin'],['Outsole','Lining'],
   ['SlipperLeft','SlipperRight'],['Slipper','Scales'],
+  ['Sleeves','Skirt'],['Sleeves','Lining'],
 ] as const
 
 function checkHands(skin:SkinnedMesh){
@@ -127,6 +128,14 @@ async function main(){
   scene.traverse(obj=>{if(obj instanceof Bone){bones[obj.name]=obj;q[obj.name]=obj.quaternion}})
   const mesh=(name:string)=>scene.getObjectByName(name) as SkinnedMesh
   const skin=mesh('Skin'),mask=checkHands(skin)
+  const fitted=['Dart-1','Dart1','Breath'].map(name=>({name,rest:bones[name].position.clone()}))
+  const secondary=Object.fromEntries([...forelocks.map(({key})=>key+'_2'),'Clasp-1','Clasp1','Chain-1','Chain1','Earring',...fitted.map(b=>b.name)].map(name=>[name,0]))
+  const rotationKeys=Object.keys(secondary).filter(k=>!fitted.some(b=>b.name===k))
+  for(const clip of animations){
+    const channels=new Set(clip.tracks.map(t=>t.name))
+    for(const name of rotationKeys)assert(channels.has(name+'.quaternion'),`${clip.name}: ${name} not baked`)
+    for(const {name} of fitted)assert(channels.has(name+'.position'),`${clip.name}: ${name} not baked`)
+  }
   checkSleeves(mesh('Sleeves'))
   checkSkirt(mesh('Satin'),mesh('Ruffles'))
   let backDepth=0,waistDepth=0
@@ -149,8 +158,10 @@ async function main(){
   const border=new Set<number>()
   for(let i=0;i<rest.count;i++)if(opening.has(key(rest,i)))border.add(i)
   assert.equal(border.size,144,'A foot no longer meets its full shoe rim')
+  const satin=mesh('Satin'),fabric=satin.geometry.getAttribute('position')
   const probes:Record<string,ReturnType<typeof probe>>={
     Hands:probe(skin,i=>mask[i]),
+    Skirt:probe(satin,i=>831-fabric.getY(i)/unit>280),
     Feet:probe(skin,i=>831-rest.getY(i)/unit>=716),
     SlipperLeft:probe(shoe,i=>upper.getX(i)>0),
     SlipperRight:probe(shoe,i=>upper.getX(i)<0),
@@ -182,6 +193,11 @@ async function main(){
           live.update({...defaults,action:id},dt,cursor);elapsed+=dt
         }
       }else if(action){action.time=seconds;mixer.update(0)}
+      for(const key of rotationKeys){
+        const angle=2*Math.acos(Math.min(1,Math.abs(bones[key].quaternion.w)))
+        secondary[key]=Math.max(secondary[key],angle*180/Math.PI)
+      }
+      for(const {name,rest} of fitted)secondary[name]=Math.max(secondary[name],bones[name].position.distanceTo(rest)*1000)
       const blended=!!live&&seconds<.75
       const lift=bones.Root.position.y/unit,seated=clip.name==='Sit'&&!blended
       if(!blended&&(clip.name==='Walk'||clip.name==='Run'))for(const s of [-1,1]){
@@ -255,6 +271,12 @@ async function main(){
     action?.stop()
   }
   const result={mode:live?'runtime':'clips',joints:Object.keys(bones).length,continuousHands:2,continuousSleeves:2,continuousOuterSkirt:1,shoeRimVertices:border.size,minSoleClearanceMm:Number((groundMin*unit*1000).toFixed(3)),stanceContactErrorMm:Number((stanceError*unit*1000).toFixed(3)),lowerBackDepthMm:Number((waistDepth*unit*1000).toFixed(2)),upperBackDepthMm:Number((backDepth*unit*1000).toFixed(2)),samples,checkedPairs:pairings,gaitErrorMm:Number((1000*unit*gaitError).toFixed(2)),minSeatedClearanceMm:Number((1000*unit*handMin).toFixed(2)),intersectingSamples:Object.fromEntries(hits)}
+  for(const [name,value] of Object.entries(secondary)){
+    assert(Number.isFinite(value)&&value>.001,`${name}: missing motion`)
+    assert(value<(rotationKeys.includes(name)?47:12),`${name}: secondary response out of range: ${value}`)
+    secondary[name]=Number(value.toFixed(3))
+  }
+  Object.assign(result,{peakRotationDegrees:Object.fromEntries(rotationKeys.map(k=>[k,secondary[k]])),peakTranslationMm:Object.fromEntries(fitted.map(({name})=>[name,secondary[name]]))})
   console.info(process.argv.includes('--json')?JSON.stringify(result):result)
   assert(gaitError*unit<.001,'Ankle trajectory deviates from foot targets by at least 1 mm')
   assert(stanceError*unit<.001,'Heel or forefoot fails to plant in idle')

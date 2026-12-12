@@ -1,4 +1,5 @@
-import {AnimationMixer,LoopOnce,LoopRepeat,MathUtils,Vector3,type AnimationClip,type AnimationAction,type Bone,type Group} from 'three'
+import {AnimationMixer,LoopOnce,LoopRepeat,MathUtils,Vector3,type AnimationClip,type AnimationAction,type Bone,type Group,type SkinnedMesh} from 'three'
+import {floorLine,pelvis,unit} from './rig'
 import {type Rotations,legPoints,plantFoot} from './kinematics'
 import type {Settings} from './performance'
 
@@ -9,7 +10,15 @@ export function playback(root:Group,clips:AnimationClip[],bones:Record<string,Bo
   const mixer=new AnimationMixer(root),actions=clips.map(clip=>mixer.clipAction(clip))
   let action:AnimationAction|undefined,revision=-1,progress=1,duration=.36
   const records=Object.values(bones).map(bone=>({bone,baked:snapshot(bone),from:snapshot(bone),pose:snapshot(bone)}))
-  const feet=[-1,1].map(s=>({s,...legPoints(q,s)}))
+  const sole=(root.getObjectByName('Outsole') as SkinnedMesh).geometry.getAttribute('position')
+  const feet=[-1,1].map(s=>{
+    const tread:Vector3[]=[]
+    const ankle=new Vector3(s*23,floorLine-756,0)
+    for(let i=0;i<sole.count;i++)if(sole.getX(i)*s>0){
+      tread.push(new Vector3().fromBufferAttribute(sole,i).divideScalar(unit).sub(ankle))
+    }
+    return {s,tread,...legPoints(q,s)}
+  })
   const acceleration=new Vector3()
   mixer.addEventListener('finished',e=>{if(e.action===action)onEnd()})
   function update(state:Settings,delta:number){
@@ -47,11 +56,17 @@ export function playback(root:Group,clips:AnimationClip[],bones:Record<string,Bo
       bone.scale.lerpVectors(from.scale,baked.scale,alpha)
     }
     if(progress<1){
-      feet.forEach(({s,ankle,orientation},i)=>{
+      feet.forEach(({s,ankle,orientation,tread},i)=>{
         const target=targets[i]
         const to=acceleration.lerpVectors(ankle,target.ankle,alpha)
         const leg:Rotations={Hips:q.Hips}
-        plantFoot(leg,s,to,orientation.clone().slerp(target.orientation,alpha))
+        const shoe=orientation.clone().slerp(target.orientation,alpha)
+        // Interpolating rotations can move the heel below both endpoint planes.
+        const down=new Vector3(0,-1,0).applyQuaternion(shoe.clone().invert())
+        let support=0
+        for(const p of tread)support=Math.max(support,p.dot(down))
+        to.y=Math.max(to.y,support+.031-(floorLine-pelvis[1])-bones.Root.position.y/unit)
+        plantFoot(leg,s,to,shoe)
         for(const key of ['Thigh'+s,'Shin'+s,'Foot'+s])q[key].copy(leg[key])
       })
     }

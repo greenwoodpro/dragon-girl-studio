@@ -1,28 +1,39 @@
 import { type P,type Bind,type Section,PI,tau,sin,cos,smooth,abs,mix,lock,cord,bead,jewel,joint,surface,lerp,exp,spline } from './mesh'
 import {ankleSegments,slipper} from './slipper'
 import {buildHand,wristSegments} from './hand'
-const flesh=0xffe3d7, ivory=0xfffbff, metal=0xae9bc6
-export const torso=(_:number,[,y]:P):Bind=>y<264?['Spine','Chest',smooth(264,213,y)]:['Hips','Spine',smooth(326,264,y)]
+import {collar,setting} from './finery'
+const flesh=0xffece3, ivory=0xfffbff, metal=0xa79bb8
+const bell=(d:number,r:number)=>exp(-((d/r)**2))
+export function torso(_:number,[x,y,z]:P):Bind{
+  const base:[string,string,number]=y<264?['Spine','Chest',smooth(264,213,y)]:['Hips','Spine',smooth(326,264,y)]
+  const side=smooth(-14,14,x)
+  const lift=smooth(176,211,y)*smooth(255,224,y)*smooth(1,32,z)
+  if(lift>0)return {a:base,b:['Dart-1','Dart1',side],t:lift}
+  const waist=smooth(246,269,y)*smooth(318,275,y)*smooth(0,30,z)
+  return waist>0?{a:base,b:['Breath','Breath',0],t:waist}:base
+}
 export function body(){
   joint('Root','',[0,831,0]);joint('Hips','Root',[0,345,0]);joint('Spine','Hips',[0,276,0]);joint('Chest','Spine',[0,215,0]);joint('Neck','Chest',[0,164,0])
   lock('Skin',[[0,113,0,16],[0,140,0,14.6,17],[0,154,0,17.8,21]],(a,v)=>mix(0xe7a8ac,flesh,.62+.24*cos(a)-.15*v),(_,p)=>['Chest','Neck',smooth(169,131,p[1])],{u:48})
-  const profile=spline([[18,22,153],[25,27,166],[43,45.2,190],[46.8,61.5,206],[46.5,65.8,222],[39.8,51.6,236],[35,44,252],[33.6,42,276],[40,42,299],[50,45,322],[56,46,349],[53,42,371],[31,23,385]])
+  joint('Breath','Spine',[0,273,20])
+  for(const s of [-1,1])joint('Dart'+s,'Chest',[s*21,216,32])
+  const profile=spline([[18,22,153],[25,27,166],[40,43.6,190],[45.3,59.1,206],[46.5,61,222],[40.7,47.6,236],[35.5,40.1,252],[32.8,37.2,276],[39.3,38.1,299],[50,44.5,322],[56,46,349],[53,42,371],[31,23,385]])
   const back = spline([21,24,29.4,31,30,28,25,23.5,30,39,44,40,22].map(d => [d,0,0]))
-  const bell=(d:number,r:number)=>exp(-((d/r)**2))
   const plunge=7/12
   // Both sides of the halter share the same seam and weights, even in a bow.
-  const cut=(v:number)=>.34+1.01*smooth(.028,.29,v)+.31*smooth(.26,.416,v)
-    +(PI-1.66)*Math.min(1,Math.max(0,(v-.395)/(plunge-.395)))**1.37
+  const cut=(v:number)=>.36+.673*smooth(.018,.234,v)+.49*smooth(.262,.424,v)
+    +(PI-1.523)*Math.min(1,Math.max(0,(v-.399)/(plunge-.399)))**1.31
   const pos=(a:number,v:number):P=>{
     const [r,d,y]=profile(v),c=cos(a)
     const shoulder=bell(y-177,11)*smooth(.48,.94,abs(sin(a)))
     const side=smooth(.56,.97,abs(sin(a)))
-    const x=sin(a)*(r+14.5*shoulder+side*(1.76*bell(y-218,15)-1.48*bell(y-194,9)))
-    const cup=bell(y-218,y<218?19.2:13.8),waist=bell(y-262,24)
-    const support=5.85*bell(abs(x)-18,15.8)-1.46*bell(x,7.5)
-    const stretch=(.39*sin(a*12-.072*y)+.32*cos(a*17+.14*y))*(.17+.83*waist)
-    const undercut=1.94*bell(y-239+1.1*cos(a*5),5.9)
-    const front=c*d+(cup*support+stretch-undercut)*smooth(.02,.63,c)+3.1*side*cup*smooth(-.1,.43,c)
+    const cup=bell(y-217,y<217?20.7:14.85),waist=bell(y-262,24)
+    const x=sin(a)*(r+14.5*shoulder+side*(1.2*cup-2.26*bell(y-194,10)-.86*bell(y-268,17)))
+    const support=9.4*bell(abs(x)-23,18.9)-.77*bell(x,7)+4.55*bell(abs(x)-39,10)
+    const stretch=(.38*sin(a*12-.072*y)+.31*cos(a*17+.14*y))*(.12+.88*waist)
+    const tension=waist*(1.12*bell(abs(x)-12,9)-.82*bell(x,3.4))+.83*bell(y-294,13)
+    const undercut=1.43*bell(y-238+1.8*cos(a*5),5.55)
+    const front=c*d+(cup*support+stretch+tension-undercut)*smooth(.02,.65,c)+3.25*side*cup*smooth(-.1,.43,c)
     const blades=bell(y-206,23)*bell(abs(x)-19,10)
     const groove=(1.13*bell(x,6.1)-1.18*blades)*smooth(-.21,-.79,c)
     const rear=c*back(v)[0]+groove
@@ -44,11 +55,10 @@ export function body(){
     const tone=.88-.26*spine-.18*scapula-.22*hem-.36*bell(y-160,13)+.083*cos(a*3)
     return [p,mix(0xe3a1a9,0xffe6db,tone),torso(v,p)]
   })
-  lock('Satin',[[0,143,1,19,23],[0,150,1,18,23],[0,162,1,22,27],[0,166,1,24,29]],0xddd5ec,'Neck',{u:32})
-  for(const y of [144,163])lock('Filigree',[[0,y,1,y===144?20:24,y===144?24:28],[0,y+2.4,1,y===144?20:25,y===144?24:29]],metal,'Neck',{u:36})
-  for(let i=0;i<9;i++){
-    const p=pos(0,.068+.055*i);p[2]+=1.8
-    jewel(p,i===0?6:i===8?4:3.4,torso(0,p),1.34)
+  collar()
+  for(const [v,r] of [[.18,1.7],[.265,1.7],[.334,2.1],[.419,4.22],[.494,3.39]]){
+    const p=pos(0,v);p[2]+=1.39
+    jewel(p,r,torso(0,p),1.39)
   }
   for(const s of [-1,1]){
     for(const [start,end,rows,base,radius] of [[.122,.389,5,0,.142],[.425,.702,5,s*.94,.156]]){
@@ -61,7 +71,7 @@ export function body(){
           if(i%8===0)bead(p,1.42,torso(0,p),0xece1f3)
           return p
         })
-        cord('Lace',ribbon,.895,0xb7a5cf,torso,5,rows*8)
+        cord('Lace',ribbon,.82,0xc5b8d0,torso,6,rows*8)
       }
     }
     const edge=(v:number,offset=0):P=>{
@@ -100,19 +110,23 @@ function arm(s:number){
   const bind=(v:number,[,y]:P):Bind=>y<195?['Chest',upper,smooth(163,188,y)]:y<302?[upper,fore,smooth(253,286,y)]:[fore,hand,smooth(.934,1.034,v)]
   const wrist=lock('Skin',pad([[36,171,0,5],[48,178,0,17.7],[55,190,1,19.1],[63,212,1,16.4],[72,237,1,15],[83,265,2,12],[87,278,4,13.6],[94,293,7,13.9],[109,322,14,11.7],[119,342,21,8.8,7.8],[123,350,22,8.45,6.95]]),(a,v)=>mix(0xf4b9b7,flesh,.63+.29*cos(a)+.15*sin(v*18)),bind,{u:wristSegments,v:52})
   buildHand(s,wrist)
-  lock('Filigree',pad([[116,334,19,11.6],[117,336,19,11.8],[119,340,20,10.55],[121,345,21,10.3]]),metal,fore,{u:28,ripple:(a,t)=>1+.048*cos(a*8)+.046*cos(t*6)})
-  for(let j=0;j<10;j++){
-    const a=j*tau/10
-    bead([s*(120+8.9*sin(a)),343-4.6*sin(a)+cos(5*a),21+10.3*cos(a)],1.7,fore)
-  }
-  jewel([119*s,341,31],4.25,fore)
+  setting(s,'wrist')
 }
 function leg(s:number){
   const thigh=joint('Thigh'+s,'Hips',[s*25,357,0]),leg=joint('Shin'+s,thigh,[s*30,558,11]),foot=joint('Foot'+s,leg,[s*23,756,0])
   const w=(_:number,[,y,z]:P):Bind=>y<407?['Hips',thigh,smooth(335,391,y+z*.29)]:y<633?[thigh,leg,smooth(533,580,y)]:[leg,foot,smooth(730,755,y)]
   const pad=(path:Section[]):Section[]=>path.map(([x,y,z,r,h])=>[x*s,y,z,r,h])
-  const calf=lock('Skin',pad([[25,325,0,8],[27,359,0,30,36],[28,399,3,31,35],[31,445,6,28.5,33],[30,511,10,21,23],[30,547,12,18,21],[30,562,12,18,20],[29,586,3,19.7,23],[28,619,-3,21.6,25],[27,654,-4,19,21],[25.1,688,-1.4,14.4,16],[24,713,1,12.1,13.7],[23,730,1,11.3,13],[23,744,1,11.35,13.55]]),(a,t,p)=>mix(0xf1afb0,0xffe6dc,.59+.36*cos(a)-.27*exp(-(((p[1]-553)/18)**2))),w,{u:ankleSegments})
-  lock('Filigree',pad([[30,461,7,29.2,32],[30,473,7,27.8,31],[30,478,7,27,31]]),0xb8a8cd,thigh,{u:24,ripple:(a,t)=>1+.034*sin(9*a+t*3)})
-  jewel([s*30,479,40],5,thigh)
+  const calf=lock('Skin',pad([[25,325,0,8],[27,359,0,30,36],[28,399,3,31,35],[31,445,6,28.5,33],[30,511,10,21,23],[30,547,12,18,21],[30,562,12,18,20],[29,586,3,19.7,23],[28,619,-3,21.6,25],[27,654,-4,19,21],[25.1,688,-1.4,14.4,16],[24,713,1,12.1,13.7],[23,730,1,11.3,13],[23,744,1,11.35,13.55]]),(a,t,[,y])=>{
+    const knee=bell(y-554,17)*(.69+.31*cos(3*a))
+    const shade=.84+.16*cos(a)-.17*sin(a)*s-.28*knee-.18*bell(y-581,9)-.19*bell(y-477,13)
+    return mix(0xec9ea6,flesh,shade)
+  },w,{u:ankleSegments,v:104,shape:([x,y,z])=>{
+    const lateral=s*x-30, patella=bell(y-557,10)*bell(lateral,9)*smooth(17,29,z)
+    const inner=bell(y-520,20)*bell(lateral+14,7)
+    const calf=bell(y-612,36),taper=smooth(702,675,y)
+    return [x+s*taper*(.85*calf-1.2*inner+.66*bell(y-564,7)*Math.tanh(lateral/8)),y,
+      z+taper*(1.12*patella-.89*bell(y-570,5)+.89*inner-.97*calf+.67*bell(lateral,4)*calf)]
+  }})
+  setting(s,'leg')
   slipper(s,calf,w)
 }

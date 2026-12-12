@@ -79,8 +79,9 @@ function Physics({state,update}:Props){
     <Toggle name="龙尾摆动" checked={state.tail} onChange={tail=>update({tail})}/>
     <Knob name="卷曲程度" value={state.curl} onChange={curl=>update({curl})}/>
     <Section>物理随动</Section>
-    <Toggle name="长发飘动" checked={state.hair} onChange={hair=>update({hair})}/>
-    <Toggle name="裙摆、披袖与流苏" checked={state.cloth} onChange={cloth=>update({cloth})}/>
+    <Toggle name="发束随动" checked={state.hair} onChange={hair=>update({hair})}/>
+    <Toggle name="裙摆、臂布与流苏" checked={state.cloth} onChange={cloth=>update({cloth})}/>
+    <Knob name="衣发惯性" value={state.inertia} onChange={inertia=>update({inertia})}/>
     <Section>面部动态</Section>
     <Toggle name="自然眨眼" checked={state.blink} onChange={blink=>update({blink})}/>
     <Toggle name="视线跟随" checked={state.gaze} onChange={gaze=>update({gaze,face:Object.fromEntries(Object.entries(state.face).filter(([key])=>!key.startsWith('look')))})}/>
