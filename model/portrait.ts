@@ -5,10 +5,10 @@ const skin=0xffefe9
 const gaussian=(x:number,r:number)=>exp(-((x/r)**2))
 const cheeks=(x:number,y:number)=>gaussian(abs(x)-23,11)*gaussian(y-117,5.8)
 const shape=[
-  [37,.01,-7,1],[43,24,-6,31],[57,40,-5,45],[76,46,-4,50.4],[94,45,-3,49.4],
-  [104,42.8,-2,46.7],[111,41.3,-1,45.7],[117,38.8,0,45.3],[123,34.5,3.9,40.6],
-  [128,28.7,8.2,35.2],[132,23.3,12.8,29.2],[135,18.4,17.8,22.7],
-  [139,11.4,24.2,15.6],[141.7,5.4,31,7.8],[143.1,1.85,35.5,2.7],[143.45,.03,37,.04]
+  [37,.01,-7,1],[43,24,-6,31],[57,40,-5,46],[76,46,-4,52.2],[92,45.4,-3,50.2],
+  [100,43.9,-2,47.3],[106,42.6,-1.9,46],[111,41.4,-1,45.5],[117,39.4,0,45.2],
+  [122,36,3.3,40.7],[126,31.5,7.9,35.3],[130,25.4,13.5,28.8],[134,19.1,19.1,21.2],
+  [138,12.1,25.7,12.8],[141.5,5.6,31,6.25],[143,1.87,34,2.1],[143.45,.03,35.2,.04]
 ]
 function profile(y:number){
   let i=1;while(i<shape.length-1&&shape[i][0]<y)i++
@@ -17,10 +17,11 @@ function profile(y:number){
 }
 function depth(x:number,y:number){
   const [rx,c,rz]=profile(y)
-  const bridge=gaussian(x,4.2)*gaussian(y-114.9,7.7)*2.06
-  const tip=gaussian(x,3.65)*gaussian(y-117.4,y<117.4?3.86:2.64)*4.34
-  const lips=gaussian(x,6.8)*(1.28*gaussian(y-127.94,1.6)+.97*gaussian(y-131.04,1.62)-.53*gaussian(y-134.1,1.8))
-  const socket=gaussian(abs(x)-19,12)*gaussian(y-105,7)*1.53
+  const bridge=gaussian(x,4.65)*gaussian(y-113.4,6.7)*1.86
+  const corner=y-116.86
+  const tip=gaussian(x,3.61)*max(0,1-Math.hypot(corner,.31)/(corner<0?7.2:4.25))**1.18*6.34
+  const lips=gaussian(x,6.5)*(1.04*gaussian(y-127.8,1.56)+.85*gaussian(y-130.8,1.53)-.65*gaussian(y-133.7,1.67))
+  const socket=gaussian(abs(x)-19,12.4)*gaussian(y-104.4,6.83)*2.93
   return c+rz*pow(max(0,1-(x/rx)**2),.39)+bridge+tip+lips-socket
 }
 function complexion(x:number,y:number){
@@ -31,7 +32,7 @@ function complexion(x:number,y:number){
 }
 export function portrait(){
   joint(head,'Neck',[0,129,0])
-  surface('Complexion',128,112,(u,v)=>{
+  surface('Complexion',176,144,(u,v)=>{
     const y=37+106.45*(1.62*v-.62*v*v),[rx,c,r]=profile(y),x=rx*sin(tau*u),front=cos(tau*u)
     const z=front>0?depth(x,y):c+front*r
     return [[x,y,z],front>0?complexion(x,y):skin,head]
@@ -43,19 +44,21 @@ export function portrait(){
       return [[px,py,pz],mix(complexion(x,y),0xff828b,k*k*.62),head,{blush:[x-px,y-py,depth(x,y)+.47-pz]}]
     })
     const ear=(u:number,v:number):P=>{
-      const rim=sin(PI*v),cup=cos(PI*v),width=(1-u)**.87
-      const fold=gaussian(abs(rim)-.86,.17)*1.92*width
-      const relief=cup*(2.45*width+fold)+gaussian(cup-.52,.2)*1.32*width
-      return [s*(39+36*u+3.4*sin(u*PI)+.84*relief),110.3-12*u-(10.9+1.8*sin(u*PI))*rim*width,
-        13.7-45*u+4.5*sin(PI*u)+.65*relief]
+      const angle=PI*v, rim=sin(angle), face=cos(angle), width=(1-u)**.86
+      const roll=gaussian(abs(rim)-.79,.18)*2.05
+      const bowl=gaussian(rim-.12,.59)*smooth(.035,.31,u)
+      const relief=width*(face*3.24+smooth(-.06,.63,face)*(roll-2.6*bowl))
+      const arch=sin(PI*u)
+      return [s*(36.1+39.3*u+2.3*arch+.71*relief),110.5-12.8*u-(10.75+2.3*arch)*rim*width-1.92*arch,
+        10.8-38*u+2.1*arch+.71*relief]
     }
-    surface('Skin',40,26,(u,v)=>{
-      const a=2*u,r=sin(PI*a),soft=gaussian(r-.08,.59)*smooth(.04,.7,cos(PI*a))
-      return [ear(v,a),mix(0xffe2d7,0xdf8f9d,.83*soft*(1-.43*v)),head]
+    surface('Ear',56,36,(u,v)=>{
+      const a=2*u,r=sin(PI*a),soft=gaussian(r-.08,.61)*smooth(.04,.64,cos(PI*a))
+      return [ear(v,a),mix(0xffe7dc,0xdb8999,soft*(.82-.44*v)+.17*gaussian(v-.12,.13)),head]
     },true,s>0)
-    const rim=(t:number,v:number):P=>{const p=ear(t,v);p[0]+=s*.67;p[2]+=.68;return p}
-    cord('Skin',Array.from({length:19},(_,i)=>rim(.08+.87*i/18,.318)),.93,0xffe7e0,head)
-    lock('Skin',[[...rim(.16,-.31),1],[...rim(.34,-.22),1.08],[...rim(.72,.1),.02]],0xffc7bc,head)
+    const rim=(t:number,v:number):P=>{const p=ear(t,v);p[0]+=s*.31*(1-t);p[2]+=.34*(1-t);return p}
+    lock('Ear',[[...rim(.07,.277),.47],[...rim(.23,.287),.84],[...rim(.54,.291),.66],[...rim(.85,.301),.33],[...rim(.993,.31),.02]],0xffefe6,head,{u:12,v:32})
+    lock('Ear',[[...rim(.14,-.27),.42],[...rim(.27,-.2),1.04],[...rim(.45,-.09),.86],[...rim(.76,.105),.02]],0xffc9c2,head,{u:12,v:24})
     eye(s)
   }
   lock('Features',[[-1.98,119.55,depth(-1.98,119.55)+.18,.03],[-.58,120.13,depth(-.58,120.13)+.2,.34],[.85,119.61,depth(.85,119.61)+.17,.03]],0xd59898,head)
@@ -85,14 +88,14 @@ export function portrait(){
 function eye(s:number){
   const blink=s>0?'blinkL':'blinkR'
   const line=0x48334d
-  const lid=(x:number)=>107.46-.115*(x-18.7)
-  const eyeZ=(x:number,y:number)=>depth(x,y)+.95+1.7*gaussian(x-18,10)*gaussian(y-106,7)
+  const lid=(x:number)=>107.64-.127*(x-18.7)
+  const eyeZ=(x:number,y:number)=>depth(x,y)+.91+1.35*gaussian(x-18,10)*gaussian(y-106,7)
   function deformation(x:number,y:number,z:number,iris=false,liner=false):Morph{
     const lineY=lid(x)+1.55-3.1*gaussian(x-18,8),dy=lineY-y
     const slope = (eyeZ(x+.1,y)-eyeZ(x-.1,y))/.2
     return {[blink]:[0,dy,eyeZ(x,lineY)-z+(liner?1.05:-1.7)],wide:[0,(y-lid(x))*.26,0],...(iris?{lookX:[1.95,0,s*slope*1.95],lookY:[0,-1.04,0]}:{})}
   }
-  const border=(u:number)=>{const x=7.6+22.95*u,h=pow(max(0,sin(PI*u)),.72);return {x,h,top:lid(x)-5.28*h-.54*u,bottom:lid(x)+5.79*h-.29*u}}
+  const border=(u:number)=>{const x=7.28+23.7*u,h=pow(max(0,sin(PI*u)),.71);return {x,h,top:lid(x)-4.96*h-.64*u,bottom:lid(x)+5.54*h-.19*u}}
   surface('Eyes',32,16,(u,v)=>{
     const {x,top,bottom}=border(u),y=lerp(top,bottom,v),z=eyeZ(x,y)
     return [[x*s,y,z],mix(0xb8a5c7,0xfffcfe,smooth(0,.4,v)),head,deformation(x,y,z)]
@@ -114,7 +117,8 @@ function eye(s:number){
     },true)
   }
   for(const bottom of [false,true])surface('Liner',38,4,(u,v)=>{
-    const {x,top,bottom:lo,h}=border(u),y=bottom?lo+h*v*.4:top+.81*h-v*(1.37*h+1.01*u),z=eyeZ(x,y)+1.45
+    const {x,top,bottom:lo,h}=border(u),y=bottom?lo+h*v*.36:top+.82*h-v*(1.52*h+1.12*u)
+    const z=eyeZ(x,y)+1.42+(bottom?0:h*(1.48+u)*v**1.38)
     const d=deformation(x,y,z,false,true)
     d[blink][1]+=bottom?.05*v:(.28-v)*(1.17*h+.84*u)
     return [[s*x,y,z],bottom?mix(0xf5cac6,0xa9757a,u):mix(line,0x946975,(1-u)**2),head,d]
@@ -125,13 +129,14 @@ function eye(s:number){
     d[blink]=[0,1.7,-1]
     return [[s*x,y,z],mix(0xe1abb0,0xb67f94,.66*sin(PI*u)),head,d]
   })
-  for(let i=0;i<5;i++){
-    const b=border(.96-i*.068)
-    surface('Liner',10,3,(u,v)=>{
-      const x=b.x+u*(4.36-i*.54),y=b.top+.49-u*(1+i*.21)-1.65*u*u-v*(1.73-.18*i)*(1-u)**1.35
-      const z=eyeZ(x,y)+1.53+.45*u,d=deformation(x,y,z,false,true)
-      d[blink][1]-=u*(1.65+.21*i)+v*(1-u)*1.3
-      return [[x*s,y,z],mix(line,0x815a77,u*.53),head,d]
+  for(let i=0;i<7;i++){
+    const b=border(.964-i*.083)
+    surface('Liner',12,3,(u,v)=>{
+      const x=b.x+u*(5.68-i*.73),y=b.top+.29-u*(.94+i*.055)-1.92*u*u-v*(1.87-.16*i)*(1-u)**1.25
+      const z=eyeZ(b.x,b.top)+1.44+u*(3.9+.36*i)+.57*sin(PI*u),d=deformation(x,y,z,false,true)
+      d[blink][1]-=u*(1.65+.14*i)+v*(1-u)*1.3
+      d[blink][2]+=u*3.28
+      return [[x*s,y,z],mix(line,0x86637d,u*.47),head,d]
     })
   }
   surface('Brows',28,3,(u,v)=>{

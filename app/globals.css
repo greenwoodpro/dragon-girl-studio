@@ -80,6 +80,7 @@
 .views button:hover{color:var(--primary)}
 .views button[aria-pressed=true]{background:var(--muted);color:var(--primary);font-weight:620}
 .viewbar>.circle{width:50px;height:50px}
+@media(max-height:520px){.studio .viewbar{gap:6px}.studio .viewbar>.circle{width:36px;height:36px}.studio .views button{height:45px;gap:2px}}
 .cube{width:22px;height:23px;position:relative;display:block;--fill:color-mix(in srgb,currentColor 38%,var(--card))}
 .cube span{position:absolute;inset:0;background:currentColor;clip-path:polygon(50% 0,96% 23%,96% 76%,50% 100%,4% 76%,4% 23%)}
 .cube span:nth-child(2){inset:1.7px;background:var(--card)}

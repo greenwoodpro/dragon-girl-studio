@@ -1,6 +1,6 @@
 import {
   type Bind, type P, type Vertex, PI, abs, cos, exp, joint, knot, lerp, max, min,
-  mix, pow, sin, smooth, surface, tau,
+  groups, mix, pow, put, sin, smooth, surface, tau,
 } from './mesh'
 import { skirtRows, skirtBone } from '../lib/rig'
 
@@ -25,7 +25,8 @@ function bind([x, y, z]: P): Bind {
 function cut(u: number, v: number) {
   const opening = .007 + .292 * smooth(.18, .39, v) + .43 * smooth(.61, 1, v)
   const fall = .31 * pow(v, 5) + .47 * pow(u, 6) * smooth(.67, 1, v)
-  const a = -.61 + tau * u + opening * cos(PI * u) + fall
+  const slit = .168 * smooth(.299,.502,v) * smooth(.933,.68,v) * (1-u)**5
+  const a = -.61 + tau * u + opening * cos(PI * u) + fall + slit
   const front = smooth(-.06, .86, cos(a))
   const phi = Math.atan2(sin(a), cos(a))
   const spread = smooth(.26, .67, v)
@@ -53,66 +54,59 @@ function cut(u: number, v: number) {
   const d = 47 + 10 * smooth(0, .13, v) + 13 * wave + 110 * train + gathers + pool * front
   const x = r * sin(a) + 19 * train
   const z = d * cos(a) - train * 53
-  const point: P = [x, y, z]
+  const anchor: P = [x, y, z]
+  // These standing folds are part of the dress pattern, not extra strips over the skirt.
+  // Compress the grain at the ridge, then let the excess length fall over both valleys.
+  const side = u > .5 ? -1 : 1
+  const phase = tau * (4.75 * v + .27 * sin(PI * v) + .073 * side)
+  const crest = side < 0 ? .943 + .013 * v : .194 - .048 * v
+  const k = (u - crest) * side / (.062 - .024 * v)
+  const ridge = exp(-square(k * 1.76)), skirt = exp(-square(k * 1.02))
+  const hang = smooth(.17,.335,v) * smooth(1,side < 0 ? .86 : .64,v)
+  const curl = phase + k * .85 + .15 * sin(2*phase)
+  const reach = hang * (skirt * 10 + ridge * (21 + 11 * sin(curl)))
+  const pleat = hang * ridge
+  const frontCut = smooth(.545,.915,v) * smooth(.345,.128,u) * smooth(-.64,.17,cos(a))
+  const grainX = (53+14*smooth(0,.12,v)+12*wave+125*train+pool)*sin(a)+19*train
+  const slope = smooth(48,94,grainX) * frontCut
+  const trainDepth = z - slope*(106 + 34*smooth(.765,1,v))
+  const point: P = [x + side * (reach + 6 * pleat * cos(curl)) + 8*slope,
+    y + pleat * (12.6 * cos(curl) + 3.6) + 5.2 * skirt * hang,
+    trainDepth + reach * .72 + pleat * (9 + 10 * cos(curl))]
   const tone = .88 + (.19 * fold - .29 * tuck + .072 * cos(grain * 2 - .9)) * (1 - .84 * swags)
     + drape * .235 - .20 * crease - .21 * exp(-square((v - .049) / .053)) - .085 * smooth(.86, 1, v)
-  return { point, a, tone }
+    + .115 * pleat - .37 * hang * exp(-square((abs(k)-.57)*4.4)) - .28 * pleat * max(0,-cos(curl))
+  return { point, a, tone, anchor }
 }
 
 type Panel = (u: number, v: number, relief?: number) => Vertex
 function mainPanel(u: number, v: number, relief = 0): Vertex {
-  const { point, a, tone } = cut(u, v)
+  const { point, a, tone, anchor } = cut(u, v)
   const [x, y, z] = point
-  return [[x + relief * sin(a), y, z + relief * cos(a)], mix(lavender, silk, tone), bind(point)]
+  return [[x + relief * sin(a), y, z + relief * cos(a)], mix(lavender, silk, tone), bind(anchor)]
 }
 
 // A bias-cut flounce hangs from the high hip, rising above the opposite train.
 function flounce(u: number, t: number, relief = 0): Vertex {
-  const along = .71 + .287 * u
+  const along = (153 + 62 * u) / steps
   const arch = sin(PI * u)
-  const v = .006 + t * (.93 - .235 * arch ** 1.6 + .016 * sin(tau * 2 * u))
-  const { point, a, tone } = cut(along, v)
+  const v = t * (.936 - .235 * arch ** 1.6 + .016 * sin(tau * 2 * u))
+  const { point, a, tone, anchor } = cut(along, v)
   const [x, y, z] = point
   const swing = smooth(.29, 1, t) ** 1.48
   const crest = cos(5.3 * PI * u + .9 * t) + .25 * sin(10 * PI * u)
   const fullness = (1.2 * t + 90 * swing + 7 * crest * t) * arch ** .75
   const roll = smooth(.72, 1, t) * cos(11 * PI * u)
-  const lift = 1.6 * smooth(0, .08, t) + .84 * t + relief
-  const p: P = [x - fullness + sin(a) * lift, y + roll * 3.6, z + cos(a) * lift + arch * (crest * 8 + 8) * t]
-  return [p, mix(lavender, silk, .57 + .39 * tone + .1 * crest - .06 * t), bind(point)]
+  const lift = 1.6 * smooth(0, .08, t) + .84 * t + relief + 2.3 * smooth(.23,.5,t)
+  const p: P = [x - fullness + sin(a) * lift, y + roll * 3.6,
+    z + cos(a) * lift + arch * (8 + 5*crest) * t]
+  return [p, mix(lavender, silk, .56 + .38 * tone + .085 * crest - .07 * t), bind(anchor)]
 }
 
-function cascade(side: number) {
-  const cycles = side < 0 ? 5.6 : 4.3
-  const length = side < 0 ? .956 : .735
-  const rows = Math.ceil(cycles * 26)
-  const strip = (u: number, t: number, offset = 0): Vertex => {
-    const v = .023 + t * length
-    const anchor = cut(side < 0 ? .92 : .236, v).point
-    const fall = smooth(.165, .339, v)
-    const waist = smooth(.015, .165, v)
-    const open = .11 * waist + .89 * fall
-    const angle = tau * (cycles * (t + .05 * sin(PI*t)) + .16 * u) - side * .39
-    const turn = sin(angle), reach = cos(angle)
-    const width = 6 + 33 * open
-    const x = 55 + 13 * waist + 23 * fall + 24 * v*v + width * (u - .33) + 13 * turn * u * open
-    const y = anchor[1] + width * (u - .29) * reach * .67 + 5 * t * t * sin(PI * u)
-    const z = 27 + 6 * waist + 37 * fall + 61 * v ** 2 + open * (9 * turn + 14 * reach * u) + 5 * sin(PI * u) + offset
-    const tone = .88 + .24 * turn - .51 * max(0,-reach) ** 1.25 - .33 * (1-u) ** 4
-    return [[side*x, y, z], mix(0x9988b5, silk, tone), bind(anchor)]
-  }
-  surface('Ruffles', 12, rows, strip, false, side < 0)
-  for (const edge of [0, 1]) {
-    surface('Lace', 2, rows, (k,t) => {
-      const [p,,w] = strip(edge ? 1 - .036 * k : .031 * k, t, .6)
-      return [p, mix(0x78658f, silk, .13 + .57 * k), w]
-    }, false, side < 0)
-  }
-}
 
 function lining() {
   const lower: Panel = (u, t, relief = 0) => {
-    const v = .79 + .21 * t, { point, a } = cut(u, v)
+    const v = .79 + .21 * t, { point, a, anchor } = cut(u, v)
     const [x, y, z] = point
     const flute = 23 * tau * u + .86 * sin(8 * a) - 1.3 * t
     const reveal = smooth(.57, 1, t)
@@ -120,13 +114,13 @@ function lining() {
     const radius = depth * (cos(a) < 0 && depth > 0 ? .25 : 1)
     const bottom = lerp(y - 1.8, 819 + 6.4 * sin(flute) + 3.1 * sin(a * 12), t ** 4)
     const p: P = [x + radius * sin(a), bottom, z + radius * cos(a)]
-    return [p, mix(0x9687ba, silk, .27 + .53 * t + .22 * cos(flute + .5)), bind(point)]
+    return [p, mix(0x9687ba, silk, .27 + .53 * t + .22 * cos(flute + .5)), bind(anchor)]
   }
   const inner: Panel = (u, t) => {
-    const { point, a } = cut(u, .16 + .63 * t)
+    const { point, a, anchor } = cut(u, .16 + .63 * t)
     const d = 3 + 7 * t
     return [[point[0] - d * sin(a), point[1] - 1.8 * t, point[2] - d * cos(a)],
-      mix(0x9587b8, 0xc3b7dd, .59 + .28 * cos(12 * a + t) - .22 * t), bind(point)]
+      mix(0x9587b8, 0xc3b7dd, .59 + .28 * cos(12 * a + t) - .22 * t), bind(anchor)]
   }
   surface('Lining', steps, 31, inner)
   surface('Lining', steps, 22, lower)
@@ -154,6 +148,13 @@ function hem(panel: Panel, count: number, depth: number) {
   band(0, .0037, 0x847495)
   band(.029, .0056, 0x9f8fba)
   band(.055, .0032, 0xab9cc3)
+  for (const offset of [0,.5]) {
+    surface('Lace', count*12, 2, (u,t) => {
+      const thread = sin(tau*(count*u+offset))
+      const [p,,w] = panel(u,1-depth*(.019+.0068*thread+.0025*t),1.57)
+      return [p,mix(0xc4b5d4,silk,.28+.41*sin(t*PI)),w]
+    })
+  }
   // The two offset scallops leave open almond shapes between the threads.
   for (const side of [-1, 1]) {
     surface('Lace', count * 8, 2, (u, t) => {
@@ -223,10 +224,25 @@ export function skirtPanels() {
   for (let i = 0; i < 8; i++) skirtRows.forEach((y, row) => {
     if (row) joint(skirtBone(i, row), 'Hips', [0, y, 0])
   })
-  surface('Satin', steps, 96, mainPanel)
-  surface('Satin', 76, 57, flounce)
-  cascade(-1)
-  cascade(1)
+  const bottom = surface('Satin', steps, 96, mainPanel)
+  // Extend from existing vertices: a floating overlay cannot open up on a pose change.
+  function extend(seam: number, columns: number, rows: number, panel: Panel) {
+    const indices = groups.get('Satin')!.tri
+    for (let j=1; j<=rows; j++) {
+      const first = put('Satin',panel(0,j/rows))
+      for(let i=1;i<=columns;i++){
+        const b=seam+i,d=put('Satin',panel(i/columns,j/rows))
+        indices.push(b-1,d-1,b,d-1,d,b)
+      }
+      seam=first
+    }
+  }
+  extend(bottom-96*(steps+1)+153,62,72,flounce)
+  extend(bottom,steps,6,(u,t) => {
+    const {point:[x,y,z],a,anchor}=cut(u,1)
+    const fold=1.35*(1-cos(PI*t))
+    return [[x-fold*sin(a),y+1.6*sin(PI*t),z-fold*cos(a)],mix(silk,lavender,t),bind(anchor)]
+  })
   lining()
   split()
   hem(mainPanel, 66, 1)

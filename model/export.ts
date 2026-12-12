@@ -68,7 +68,8 @@ async function build(){
     scene.addChild(doc.createNode(name).setSkin(skin).setMesh(mesh))
   }
   takes.forEach((name,i)=>{
-    const anim=doc.createAnimation(name),fps=i===1||i===2?120:30
+    // Fast loading of the legs needs shorter intervals to keep interpolated heels on the floor.
+    const anim=doc.createAnimation(name),fps=i===1||i===2?120:i===3||i===5?90:30
     const steps=2*Math.ceil(periods[i]*fps/2),times=Array.from({length:steps+1},(_,k)=>k/steps)
     const input=attr('SCALAR',new Float32Array(times.map(v=>v*periods[i])))
     const fixed=attr('SCALAR',new Float32Array([0,periods[i]]))

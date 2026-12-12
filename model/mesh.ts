@@ -69,13 +69,14 @@ export function frames(points:P[],front:P=[0,0,1]){
 }
 export type Paint=number|((a:number,v:number,p:P)=>number)
 export type Weight=Bind|((v:number,p:P,a:number)=>Bind)
-export function lock(name:string,sections:Section[],paint:Paint,bind:Weight,options:{u?:number,v?:number;front?:P;ripple?:(a:number,t:number)=>number;morph?:(p:P,t:number,a:number)=>Morph}={}){
+export function lock(name:string,sections:Section[],paint:Paint,bind:Weight,options:{u?:number,v?:number;front?:P;shape?:(p:P,t:number)=>P;ripple?:(a:number,t:number)=>number;morph?:(p:P,t:number,a:number)=>Morph}={}){
   const path=frames(sections.map(([x,y,z])=>[x,y,z]),options.front)
   const width=spline(sections.map(([,,,w,h])=>[w,h??w,0]))
   let last=-1,local=path(0),size=width(0)
   return surface(name,options.u??10,options.v??(sections.length-1)*4,(u,v)=>{
     if(v!==last){last=v;local=path(v);size=width(v)}
-    const a=u*tau,r=options.ripple?.(a,v)??1,p=local(sin(a)*max(.002,size[0])*r,cos(a)*max(.002,size[1])*r)
+    const a=u*tau,r=options.ripple?.(a,v)??1,raw=local(sin(a)*max(.002,size[0])*r,cos(a)*max(.002,size[1])*r)
+    const p=options.shape?.(raw,v)??raw
     return [p,typeof paint==='function'?paint(a,v,p):paint,typeof bind==='function'?bind(v,p,a):bind,options.morph?.(p,v,a)]
   },true)
 }
@@ -96,15 +97,27 @@ const symbol=new SVGLoader().parse(readFileSync('public/knot.svg','utf8')).paths
 const emblem=new ExtrudeGeometry(symbol,{depth:20,bevelSegments:1,bevelThickness:4,bevelSize:3,curveSegments:3}).getAttribute('position')
 export function knot(p:P,r:number,w:Bind,theta=0,tilt=0,fit?:(x:number,y:number,depth:number)=>[P,Bind]){
   const name='Insignia'
+  function place(x:number,y:number,z:number):[P,Bind]{
+    if(fit)return fit(x,y,z)
+    const h=y*cos(tilt)-z*sin(tilt),d=z*cos(tilt)+y*sin(tilt)
+    return [[p[0]+x*cos(theta)+d*sin(theta),p[1]+h,p[2]+d*cos(theta)-x*sin(theta)],w]
+  }
+  // A thin scalloped setting follows the same cloth warp as the interlaced petals.
+  surface('Filigree',60,6,(u,v)=>{
+    const a=tau*u,petal=cos(6*a+.6),lip=sin(v*PI)
+    const radius=r*(.70+.26*v+.078*petal*v)
+    const [point,bind]=place(radius*sin(a),-radius*cos(a),r*(.025*lip+.019*petal-.033))
+    return [point,mix(0x867291,0xfffbff,.35+.33*lip+.21*petal),bind]
+  },true)
   const reuse=new Map<string,number>()
   const triangle:number[]=[]
   for(let i=0;i<emblem.count;i++){
     const x=(emblem.getX(i)-357.837)*r/177.34,y=(emblem.getY(i)-357.837)*r/177.34,z=emblem.getZ(i)*r/177.34
-    const h=y*cos(tilt)-z*sin(tilt),d=z*cos(tilt)+y*sin(tilt)
     const key=[x,y,z].join('/')
     let n=reuse.get(key)
     if(n===undefined){
-      const [point,bind]=fit?.(x,y,z)??[[p[0]+x*cos(theta)+d*sin(theta),p[1]+h,p[2]+d*cos(theta)-x*sin(theta)] as P,w]
+      const relief=.042*r*max(0,1-(x*x+y*y)/(r*r))
+      const [point,bind]=place(x,y,z+relief)
       n=put(name,[point,z>r*.12?0xfffbff:z>r*.1?0x88769f:0x594467,bind])
       reuse.set(key,n)
     }

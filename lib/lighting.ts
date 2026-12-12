@@ -16,10 +16,10 @@ export function shadeCharacter(model:T.Group){
     obj.frustumCulled=false
     const tag=obj.material.name
     const face=['Eyes','Lips','Brows','Liner','Features','Rouge'].includes(tag)
-    const skin=tag==='Skin'||tag==='Complexion'
+    const skin=tag==='Skin'||tag==='Complexion'||tag==='Ear'
     const metal=['Filigree','Pearl','Insignia','Amethyst','Lace'].includes(tag)
     const hair=tag==='SilverHair',emblem=tag==='Insignia',membrane=tag==='WingMembrane',porcelain=tag==='Complexion'
-    const fabric=['Bodice','Satin','Lining','Sleeves','Ruffles'].includes(tag)
+    const fabric=['Bodice','Satin','Lining','Sleeves','Ruffles','Slipper'].includes(tag)
     obj.castShadow=!face;obj.receiveShadow=!face
     const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:metal?44:hair?24:15,specular:metal?0xffeef8:skin?0x241315:0x766583})
     mat.name=tag
@@ -46,7 +46,7 @@ export function shadeCharacter(model:T.Group){
         #include <opaque_fragment>`)
     }
     obj.material.dispose();obj.material=mat
-    if(['Complexion','Skin','Horn','SilverHair','Bodice','WingEdge','Scales','Satin','Insignia'].includes(tag)){
+    if(['Complexion','Skin','Ear','Horn','SilverHair','Bodice','WingEdge','Scales','Satin','Slipper','Outsole','Insignia'].includes(tag)){
       const edge=new T.SkinnedMesh(obj.geometry,hair ? hairInk : outline)
       edge.bind(obj.skeleton,obj.bindMatrix);edge.frustumCulled=false
       edge.name='Ink';edges.push(edge)
@@ -86,7 +86,7 @@ export function lightStage(scene:T.Scene){
     shader.vertexShader='varying vec2 vFloor;\n'+shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFloor=position.xy;')
     shader.fragmentShader='varying vec2 vFloor;\n'+shader.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.a*=1.-smoothstep(.26,.98,length(vFloor));\n#include <tonemapping_fragment>')
   }
-  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.position.y=-.012;ground.renderOrder=2
+  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.position.y=-.0004;ground.renderOrder=2
   const ring=sigil();ring.scale.y=.63;ring.rotation.x=-Math.PI/2;ring.position.y=-.014
   scene.add(ring,ground)
   return ring

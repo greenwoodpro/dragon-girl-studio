@@ -14,6 +14,6 @@ export const faces:Record<string,number>[]=[
 ]
 export const poseKeys={headYaw:'头部转向',headPitch:'抬头低头',body:'腰部倾斜',armL:'左臂抬起',armR:'右臂抬起',foreL:'左肘弯曲',foreR:'右肘弯曲',legL:'左腿抬起',legR:'右腿抬起'}
 export const faceKeys={brow:'眉毛高度',tilt:'眉毛角度',blinkL:'左眼闭合',blinkR:'右眼闭合',lookX:'视线左右',lookY:'视线上下',smile:'嘴角',jawOpen:'张嘴',blush:'脸颊'}
-export const defaults={action:0,expression:0,playing:true,loop:true,speed:1,revision:0,fade:1,face:{} as Record<string,number>,pose:{} as Record<string,number>,wing:true,spread:1,tail:true,curl:0,hair:true,cloth:true,gaze:true,blink:true,view:'正面',shot:0,closeup:false}
+export const defaults={action:0,expression:0,playing:true,loop:true,speed:1,revision:0,fade:1,face:{} as Record<string,number>,pose:{} as Record<string,number>,wing:true,spread:1,tail:true,curl:0,hair:true,cloth:true,gaze:true,blink:true,view:'正面',shot:0,closeup:false,footView:false}
 export type Settings=typeof defaults
 export type Update=(v:Partial<Settings>)=>void

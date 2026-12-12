@@ -7,21 +7,33 @@ function strand(path:Section[],w:Bind|((t:number,p:P,a:number)=>Bind),tone=0){
   const front = path.at(-1)![2] > 22
   const wide = path.some(p => p[3] > 5)
   const phase = .13*path[0][0] + .33*path[0][1]
-  const u = wide ? (front ? 32 : 28) : 10
+  const u = wide ? (front ? 32 : 28) : 12
+  const temple = path.reduce((a,b)=>abs(a[1]-108) < abs(b[1]-108) ? a : b)
+  const before = temple[2] > 0
+  // A lock must stay on one side of the entire pinna, not choose independently per vertex.
+  function aroundEar([x,y,z]:P):P {
+    const r=abs(x), influence=smooth(27,33,r)*smooth(86,77,r)*smooth(83,95,y)*smooth(134,121,y)
+    if(!influence)return [x,y,z]
+    const normal=before?1:-1, gap=normal*((before?59:39)-r-z)
+    const correction=.5*(gap+Math.hypot(gap,2.4))
+    return [x,y,z+normal*correction*influence]
+  }
   lock('SilverHair',path,(a,t,[x,y])=>{
     const flow=a+.081*sin(4*t+phase)+.045*t
     const level=y+.14*abs(x)+1.7*sin(5*a+t+phase)
     const gloss=exp(-(((level-72)/5.6)**2))*.21+exp(-(((level-165)/13)**2))*.14+.12*exp(-(((level-288)/15)**2))
-    const shadow=exp(-(((level-46)/5.7)**2))*.19+.1*t**3
-    const fibers=.065*cos(7*flow+phase)+.067*sin(12*flow+2*phase)+.044*cos(9*flow-2*t)
-    const value=.47+tone+.1*cos(2*a)+.22*abs(cos(a))+fibers+gloss-shadow-.062*t
-    return mix(0xa99bc5,pearl,value)
-  },w,{u,v:(path.length-1)*(front?7:6),ripple:(a,v)=>1+.021*sin(8*a+v*3)+.016*cos(5*a-v*7)})
+    const shadow=exp(-(((level-46)/5.7)**2))*.19+.078*t**3
+    const grain=.048*cos(6*flow+phase)+.062*sin(11*flow+2*phase)+.036*cos(9*flow-2*t)
+    const valley=.19*Math.max(0,cos(3.2*flow+.23*sin(5*t)+phase))**10
+    const value=.46+tone+.11*cos(2*a)+.235*abs(cos(a))+grain+gloss-shadow-.053*t-valley
+    return mix(0x998db9,pearl,value)
+  },w,{u,v:(path.length-1)*(front?7:6),shape:aroundEar,ripple:(a,v)=>1+.018*sin(8*a+v*3)+.021*cos(5*a-v*3)})
 }
 function hairBinding(prefix:string,path:P[]){
   const at=chain(prefix,'Chest',path)
   return (_t:number,[,y]:P):Bind=>{
     const start=path[0][1]
+    if(prefix.startsWith('Curl')&&y<155)return [head,prefix+'0',smooth(123,155,y)]
     if(y<start+18)return [head,prefix+'0',smooth(start-34,start+18,y)]
     const j=path.findIndex(p=>p[1]>=y)
     if(j<1)return at(1)
@@ -31,14 +43,22 @@ function hairBinding(prefix:string,path:P[]){
 function looseHair(){
   const [center,drift,mantle]=lockLanes.map(({prefix,path})=>hairBinding(prefix,path))
   const layer=(w:typeof center,sections:Section[],light:number,part=0)=>{
-    strand(sections,w,light)
-    if(!part)return
-    const split:Section[]=sections.map(([x,y,z,r,h],i)=>{
-      const t=i/(sections.length-1),rise=sin(t*Math.PI)
-      const radius=Math.min(r*.32,1.45*rise+.27)
-      return [x+part*(r*.64+2.3*rise),y-4*t,z-(h??r)*.81-.52,radius,radius*.62]
+    const seed=.153*sections[0][0]+.28*sections[0][1]
+    const swept:Section[]=sections.map(([x,y,z,r,h],i)=>{
+      const t=i/(sections.length-1),free=smooth(123,235,y),split=smooth(.56,1,t)
+      const volume=1-.175*free-.12*split
+      const fan=free*(2.41*sin(5.2*t+seed)+4.2*split*cos(seed))
+      return [x+fan,y,z-free*1.36,r*volume,(h??r)*(1-.22*free)]
     })
-    strand(split,w,light+.09)
+    strand(swept,w,light)
+    if(!part)return
+    const split:Section[]=swept.map(([x,y,z,r,h],i)=>{
+      const t=i/(sections.length-1),rise=sin(t*Math.PI),free=smooth(.46,1,t)
+      const radius=Math.min(r*.34,1.43*rise+.27)
+      const gap=part*(r*.73+2.8*rise+free*(7.8+1.9*cos(7*t+seed)))
+      return [x+gap,y-7*t+2*rise,z-(h??r)*.86-1.4*rise,radius,radius*.62]
+    })
+    strand(split,w,light+.074)
   }
   // A few broad locks provide support at the nape; their free ends part to clear the open back.
   layer(center,[[0,36,-19,3],[6,60,-50,18,9],[1,105,-58,21,12],[-11,147,-75,19,11],[-18,184,-94,15,9],[-39,227,-109,14,8],[-48,263,-118,11,6],[-37,301,-132,8,5],[-17,322,-146,4],[-14,344,-159,.04]],.025,1)
@@ -60,7 +80,9 @@ function looseHair(){
 
 export function hair(){
   surface('SilverHair',88,42,(u,v)=>{
-    const a=u*tau,d=v*(1.39+1.36*smooth(.78,-.9,cos(a))),r=1+.009*cos(19*a+v*5)
+    const a=u*tau,limit=1.39+1.36*smooth(.78,-.9,cos(a)),r=1+.009*cos(19*a+v*5)
+    const notch=smooth(-.39,-.143,cos(a))*smooth(.72,.43,cos(a))
+    const d=v*(limit-Math.max(0,limit-1.608)*notch)
     const side=smooth(.96,.45,cos(a))*smooth(.02,.42,cos(a))
     return [[sin(a)*sin(d)*r*(52+1.36*side),91-cos(d)*59,-6+cos(a)*sin(d)*(55+2.5*side)*r],mix(0xaaa0cb,pearl,.93-v*.41+.071*cos(23*a+v)),head]
   },true)
@@ -68,16 +90,17 @@ export function hair(){
   looseHair()
   for(const s of [-1,1]){
     const mirror=(path:Section[]):Section[]=>path.map(([x,y,z,r,h])=>[x*s,y,z,r,h])
-    const rings=(a:number,t:number)=>tau*(9.35*t-.92*t*t+.21*cos(a-.7*s)+.044*sin(4*a+t*3))
-    lock('Horn',mirror([[33.5,85,-7,10,12],[43,74,-13,13,15],[49,63,-23,13.7,14.5],
-      [50,52,-29,12.9,13.6],[45,42,-26,10.2,11.8],[40,32,-20,8.1,8.9],
-      [39,22,-20,5.95,6.5],[41.7,12.5,-25,3.5,3.3],[47,4,-36,.03]]),(a,v)=>{
-        const w=rings(a,v),ridge=smooth(.57,1,cos(w)),tip=smooth(.84,1,v)
-        const tone=.61+.22*v+.066*cos(7*a)+.13*cos(a-.4)-.24*ridge+.084*sin(w)-.15*tip
-        return mix(0x837399,0xfffcff,tone)
-      },head,{u:36,v:120,ripple:(a,t)=>{
-        const w=rings(a,t),scale=1-smooth(.75,.99,t)
-        return 1+scale*(.067*sin(w)-.055*smooth(.63,1,cos(w))+.046*cos(7*a+.7*t))
+    const rings=(a:number,t:number)=>tau*(9.95*t-.79*t*t+.133*cos(a-.53*s)+.031*sin(4*a+t*3))
+    lock('Horn',mirror([[33.7,86,-3,9,10],[44.8,75,-10,14.25,14.7],[51.7,64,-20,14.4,14.55],
+      [52.8,53,-27,12.4,13.4],[48,43,-26,10.4,11.2],[43.9,34,-23,8.05,8.5],
+      [42.8,23.5,-25.5,5.91,6.2],[45.3,13,-30,3.32,3.46],[50.2,5,-38.7,.035]]),(a,v)=>{
+        const w=rings(a,v),ridge=smooth(.76,1,cos(w)),tip=smooth(.87,1,v)
+        const grain=.033*sin(13*a+v*4.1)+.028*cos(2*w-.34)+.015*cos(19*a-w)
+        const tone=.7+.16*v+.06*cos(7*a)+.092*cos(a-.4)-.33*ridge+.094*sin(w)-.1*tip+grain-.17*(1-smooth(.12,.35,v))
+        return mix(0x817a95,0xfffeff,tone)
+      },head,{u:48,v:148,ripple:(a,t)=>{
+        const w=rings(a,t),scale=1-smooth(.78,.99,t)
+        return 1+scale*(.058*sin(w)-.064*smooth(.75,1,cos(w))+.042*cos(7*a+.7*t)+.017*cos(13*a-t))
       }})
     const swing=hairBinding('Curl'+s+'_',sideLocks(s))
     const fringe=chain('Fringe'+s+'_',head,[[s*35,90,22],[s*32,141,32],[s*33,189,44]])
@@ -85,11 +108,14 @@ export function hair(){
     strand(mirror([[31,61,-18,6],[47,109,-29,11,7],[62,145,-39,9,6],[93,171,-45,6.7,4],[115,194,-49,5],[110,231,-46,3.9],[89,255,-44,2.3],[94,273,-43,0]]),swing,.15)
     strand(mirror([[27,50,-15,5],[49,104,-17,8],[55,139,-24,9,5],[79,176,-28,11,5.6],[99,202,-38,9,5],[94,242,-41,7,5],[93,264,-41,5],[125,294,-40,4],[139,319,-36,1.7],[134,333,-32,0]]),swing,.14)
     strand(mirror([[23,51,-17,7],[49,105,-15,7],[63,149,-15,6],[71,188,-17,5],[94,228,-28,7,4],[106,249,-34,5.6],[102,289,-42,4.5],[119,326,-45,4],[143,346,-41,2],[155,341,-37,0]]),swing,.13)
-    strand(mirror([[19,40,7,4],[42,76,9,10],[48,123,5,9],[68,160,0,9],[89,179,-4,6],[105,178,-7,3],[108,167,-8,0]]),swing,.18)
+    strand(mirror([[19,40,7,4],[41,76,13,8,6],[44,100,19,6,4.1],[44,127,17,6,4.4],[58,149,8,7,4.8],[78,166,1,5,3.4],[94,171,-5,3,2.2],[104,164,-8,.03]]),swing,.183)
+    strand(mirror([[24,47,-14,1.3],[46,80,-28,5.2,3],[49,115,-31,5,2.7],[57,143,-34,4.2,2.5],[73,160,-39,3.8,2.1],[94,172,-41,2.8,1.7],[113,188,-41,1.85],[119,214,-40,.82],[109,227,-38,.02]]),swing,.22)
     strand(mirror([[43,95,-13,1],[58,135,-21,2],[81,163,-25,2.6],[111,181,-26,2.1],[125,202,-32,2],[117,228,-34,2.1],[102,245,-37,1.1],[102,268,-40,0]]),swing,.21)
     strand(mirror([[40,105,-14,2],[57,158,-20,4.4],[89,197,-36,3],[93,239,-48,2],[117,269,-43,1.8],[128,282,-40,1.2],[130,299,-39,0]]),swing,.12)
     strand(mirror([[26,50,12,6],[44,78,-9,8],[49,107,-21,6],[64,137,-23,5],[79,146,-19,3],[90,139,-17,1.8],[93,132,-15,0]]),head,.12)
-    strand(mirror([[24,44,8,4],[41,63,-7,7],[53,87,-14,5],[64,104,-21,2],[74,108,-20,1],[81,105,-18,0]]),head,.18)
+    strand(mirror([[24,44,8,4],[41,63,-7,6.8],[53,83,-18,4.45],[61,94,-29,2.1],[68,112,-33,1.46],[75,120,-34,.07]]),head,.18)
+    strand(mirror([[30,61,-23,3.5],[40,85,-19,9,5],[43,104,-12,8,5],[44,121,-8,7.4,5.1],[44,133,1,8.7,5],[49,149,-1,7.4,4],[58,162,-8,5.6,3.4],[63,172,-10,2.5,1.6],[58,181,-10,.02]]),swing,.115)
+    strand(mirror([[42,108,-16,1.3],[47,121,-11,2.9],[49,133,3,2.7],[53,146,7.5,1.73],[61,155,8.5,.85],[67,155,7,.01]]),swing,.22)
     const fringeWeight = (_:number,p:P)=>fringe((p[1]-90)/99)
     strand(mirror([[15,43,15,7],[36,72,26,10.5,8],[41,104,22,8,6],[38,125,23,7,5],[31,149,31,6,4.4],[29,171,38,4.5,3.2],[34,188,44,2.1],[41,198,42,.01]]),fringeWeight,.21)
     strand(mirror([[36,74,25,5],[41,113,21,6],[34,144,28,4.9],[23,166,36,2.5],[22,180,43,.01]]),fringeWeight,.12)

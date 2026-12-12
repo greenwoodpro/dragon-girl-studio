@@ -15,5 +15,10 @@ node_modules
 .next/
 .DS_Store
 
-# v0 导出的工程压缩包（体积大，且可由 pnpm release 重新生成）
-dragon-source.zip
+# 根目录的 dragon-source.zip 是 v0 导出的输入包，不入库
+/dragon-source.zip
+
+# Keep the checked release beside the matching GLB and offline build.
+# public/dragon-source.zip 是 pnpm release 生成的站点下载产物，需要保留
+!public/dragon-source.zip
+

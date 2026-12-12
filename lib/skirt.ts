@@ -44,16 +44,22 @@ export function pattern(q:Rotations,height:number,seated:number,phase:number,act
       const zFollow=center?arc:lerp(same,arc,.58)
       const freeDepth=23+111*k**3
       const outer = (side>0 ? outerRight : outerLeft) * MathUtils.smoothstep(y, 339, 396) * (1 - MathUtils.smoothstep(y, 570, 710))
-      const kneeRoom = MathUtils.smoothstep(-minZ, 32, 90) * (row < 7 ? 12 : 5) + kick * max(0, 56 - abs(y-627)*.32)
+      const heelRoom = kick * max(0, 105 - abs(y-627)*.54)
+      const kneeRoom = MathUtils.smoothstep(-minZ, 32, 90) * (row < 7 ? 12 : 5) + heelRoom
       const thighRoom = MathUtils.smoothstep(maxZ, 9, 35) * (row <= 3 ? 14 : 5) + (center ? 0 : 7*outer)
       const behind=min(0,zFollow+freeDepth)*.9+min(0,zFollow)*.12-kneeRoom
       const along=abs(front)<.01?(maxZ+minZ)*.26:front<0?behind:zFollow*(1-.21*k*k)+thighRoom
       const lift=lerp(leg.lift,max(other.lift,leg.lift),center?1:.56)
       const splay=leg.width*.78+min(23,(maxZ-minZ)*.093)+outer*18+(row<=3 ? .29*thighRoom : 0)
       const drift=wind*(5.6*sin(phase-2.7*k)+4*sin(2*a-phase*2+k))
-      let dx=side*splay+drift,dz=along+wind*(3*cos(a+phase)-7)
+      const ankleRoom=MathUtils.smoothstep(y,502,661)*MathUtils.smoothstep(leg.width,2,30)
+      const openSlit=side>=0&&front>.2?ankleRoom*(21+.78*leg.width):0
+      let dx=side*splay+drift+openSlit,dz=along+wind*(3*cos(a+phase)-7)
       let dy=-lift*(front>.05?.92:.64)-abs(drift)*.37
-      if(y>706)dy=min(dy,height-8)
+      if(y>706){
+        const train=side>.5&&front>=0?MathUtils.smoothstep(1-activity,.18,.62):0
+        dy=min(dy,height-8+8*train)
+      }
       const panel=abs(front)<.01?0:front>0?1:-1
       const targetY=panel===1?yFront-(center?0:k*13):panel===0?ySide:yBack
       const targetZ=panel===1?lapZ[row]+(center?0:7*k):panel===0?sideZ[row]:-k*15

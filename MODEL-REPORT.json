@@ -1,11 +1,11 @@
 {
   "model": "public/dragon.glb",
-  "sha256": "84075218af97ff8ab20b65b524935815879a723f01d7e4ee9c554cc3857bba33",
-  "bytes": 19003888,
-  "vertices": 310171,
-  "triangles": 585544,
+  "sha256": "15b5ae01416fc4492668167a9f32b700812f0fe3d4eb3c66de69c8591629a521",
+  "bytes": 22947072,
+  "vertices": 374771,
+  "triangles": 706160,
   "joints": 186,
-  "materials": 24,
+  "materials": 27,
   "actions": [
     "Idle",
     "Walk",
@@ -67,8 +67,12 @@
     "joints": 186,
     "continuousHands": 2,
     "continuousSleeves": 2,
+    "continuousOuterSkirt": 1,
+    "shoeRimVertices": 144,
+    "minSoleClearanceMm": 0.057,
+    "stanceContactErrorMm": 0.072,
     "lowerBackDepthMm": 50.68,
-    "upperBackDepthMm": 69.17,
+    "upperBackDepthMm": 69.16,
     "samples": 396,
     "checkedPairs": [
       [
@@ -84,6 +88,10 @@
         "Scales"
       ],
       [
+        "SilverHair",
+        "Ear"
+      ],
+      [
         "Scales",
         "WingEdge"
       ],
@@ -146,10 +154,50 @@
       [
         "Hands",
         "Lining"
+      ],
+      [
+        "Feet",
+        "Slipper"
+      ],
+      [
+        "Feet",
+        "Outsole"
+      ],
+      [
+        "Feet",
+        "Satin"
+      ],
+      [
+        "Feet",
+        "Lining"
+      ],
+      [
+        "Slipper",
+        "Satin"
+      ],
+      [
+        "Slipper",
+        "Lining"
+      ],
+      [
+        "Outsole",
+        "Satin"
+      ],
+      [
+        "Outsole",
+        "Lining"
+      ],
+      [
+        "SlipperLeft",
+        "SlipperRight"
+      ],
+      [
+        "Slipper",
+        "Scales"
       ]
     ],
-    "gaitErrorMm": 0.51,
-    "minSeatedClearanceMm": 0.61,
+    "gaitErrorMm": 0.5,
+    "minSeatedClearanceMm": 0.62,
     "intersectingSamples": {}
   },
   "runtime": {
@@ -157,8 +205,12 @@
     "joints": 186,
     "continuousHands": 2,
     "continuousSleeves": 2,
+    "continuousOuterSkirt": 1,
+    "shoeRimVertices": 144,
+    "minSoleClearanceMm": 0.051,
+    "stanceContactErrorMm": 0.072,
     "lowerBackDepthMm": 50.68,
-    "upperBackDepthMm": 69.17,
+    "upperBackDepthMm": 69.16,
     "samples": 344,
     "checkedPairs": [
       [
@@ -174,6 +226,10 @@
         "Scales"
       ],
       [
+        "SilverHair",
+        "Ear"
+      ],
+      [
         "Scales",
         "WingEdge"
       ],
@@ -236,10 +292,50 @@
       [
         "Hands",
         "Lining"
+      ],
+      [
+        "Feet",
+        "Slipper"
+      ],
+      [
+        "Feet",
+        "Outsole"
+      ],
+      [
+        "Feet",
+        "Satin"
+      ],
+      [
+        "Feet",
+        "Lining"
+      ],
+      [
+        "Slipper",
+        "Satin"
+      ],
+      [
+        "Slipper",
+        "Lining"
+      ],
+      [
+        "Outsole",
+        "Satin"
+      ],
+      [
+        "Outsole",
+        "Lining"
+      ],
+      [
+        "SlipperLeft",
+        "SlipperRight"
+      ],
+      [
+        "Slipper",
+        "Scales"
       ]
     ],
     "gaitErrorMm": 0.36,
-    "minSeatedClearanceMm": 0.62,
+    "minSeatedClearanceMm": 0.63,
     "intersectingSamples": {}
   },
   "scope": "抽检所列部件对，排除腰部与尾根的设计连接区。非逐帧穷举，未覆盖任意手动关节组合。"

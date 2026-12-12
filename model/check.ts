@@ -15,11 +15,14 @@ const poseOnly=process.argv.includes('--sample')
 const simulate=process.argv.includes('--live')
 const identity=new Matrix4()
 const pairings=[
-  ['SilverHair','WingEdge'],['SilverHair','WingMembrane'],['SilverHair','Scales'],
+  ['SilverHair','WingEdge'],['SilverHair','WingMembrane'],['SilverHair','Scales'],['SilverHair','Ear'],
   ['Scales','WingEdge'],['Scales','WingMembrane'],['Satin','Scales'],['Hands','Satin'],
   ['Hands','Sleeves'],['Sleeves','Scales'],['Sleeves','WingMembrane'],['Sleeves','WingEdge'],
   ['Hands','Ruffles'],['Ruffles','Scales'],['Ruffles','WingEdge'],['Ruffles','WingMembrane'],
   ['Knees','Satin'],['Knees','Lining'],['Knees','Ruffles'],['Hands','Lining'],
+  ['Feet','Slipper'],['Feet','Outsole'],['Feet','Satin'],['Feet','Lining'],
+  ['Slipper','Satin'],['Slipper','Lining'],['Outsole','Satin'],['Outsole','Lining'],
+  ['SlipperLeft','SlipperRight'],['Slipper','Scales'],
 ] as const
 
 function checkHands(skin:SkinnedMesh){
@@ -75,6 +78,21 @@ function checkSleeves(mesh:SkinnedMesh){
     assert(supports.has('Arm'+s)&&supports.has('Elbow'+s)&&supports.has('Drape'+s+'_5'))
   }
 }
+function checkSkirt(satin:SkinnedMesh,ruffles:SkinnedMesh){
+  const geo=satin.geometry,index=geo.index!,points=geo.getAttribute('position')
+  const parent=Array.from({length:points.count},(_,i)=>i)
+  const root=(i:number):number=>i===parent[i]?i:(parent[i]=root(parent[i]))
+  for(let i=0;i<index.count;i+=3){
+    const a=root(index.getX(i))
+    parent[root(index.getX(i+1))]=a
+    parent[root(index.getX(i+2))]=a
+  }
+  const skirt=new Set<number>()
+  for(let i=0;i<points.count;i++)if(831-points.getY(i)/unit>280)skirt.add(root(i))
+  assert.equal(skirt.size,1,'The outer dress and its side folds must share vertices')
+  const trim=ruffles.geometry.getAttribute('position')
+  for(let i=0;i<trim.count;i++)assert(831-trim.getY(i)/unit<270,'An independent skirt strip was exported')
+}
 function probe(mesh:SkinnedMesh,filter?:(id:number)=>boolean){
   const {geometry}=mesh,source=geometry.getAttribute('position')
   const p=new Float32BufferAttribute(new Float32Array(source.count*3),3)
@@ -110,6 +128,7 @@ async function main(){
   const mesh=(name:string)=>scene.getObjectByName(name) as SkinnedMesh
   const skin=mesh('Skin'),mask=checkHands(skin)
   checkSleeves(mesh('Sleeves'))
+  checkSkirt(mesh('Satin'),mesh('Ruffles'))
   let backDepth=0,waistDepth=0
   for(const name of ['Skin','Bodice']){
     const back=mesh(name).geometry.getAttribute('position')
@@ -124,15 +143,24 @@ async function main(){
   assert(waistDepth>20&&waistDepth<backDepth-4,'Lumbar contour missing')
   assert(backDepth>25&&backDepth<33,`Upper back outside its profile: ${backDepth}`)
   const rest=skin.geometry.getAttribute('position')
+  const shoe=mesh('Slipper'),upper=shoe.geometry.getAttribute('position')
+  const key=(p:typeof rest,i:number)=>[p.getX(i),p.getY(i),p.getZ(i)].join(':')
+  const opening=new Set(Array.from({length:upper.count},(_,i)=>key(upper,i)))
+  const border=new Set<number>()
+  for(let i=0;i<rest.count;i++)if(opening.has(key(rest,i)))border.add(i)
+  assert.equal(border.size,144,'A foot no longer meets its full shoe rim')
   const probes:Record<string,ReturnType<typeof probe>>={
     Hands:probe(skin,i=>mask[i]),
+    Feet:probe(skin,i=>831-rest.getY(i)/unit>=716),
+    SlipperLeft:probe(shoe,i=>upper.getX(i)>0),
+    SlipperRight:probe(shoe,i=>upper.getX(i)<0),
     Knees:probe(skin,i=>{
       const y=831-rest.getY(i)/unit
       return y>=384&&y<=740
     }),
   }
   for(const name of new Set(pairings.flat()))if(!probes[name])probes[name]=probe(mesh(name))
-  let samples=0,gaitError=0,handMin=Infinity
+  let samples=0,gaitError=0,handMin=Infinity,groundMin=Infinity,stanceError=0
   const hits=new Map<string,number>()
   const ray=new Ray(new Vector3(),new Vector3(0,1,0))
   const live=simulate?animator(scene,animations,()=>{}):null,cursor=new Vector2()
@@ -168,10 +196,28 @@ async function main(){
         scene.updateMatrixWorld(true)
         for(const probe of Object.values(probes))probe.update()
         samples++
+        if(!folded){
+          const outsole=mesh('Outsole').geometry.getAttribute('position'), tread=probes.Outsole.p
+          const contact=[Infinity,Infinity,Infinity,Infinity]
+          for(let j=0;j<tread.count;j++){
+            const d=831+lift-tread.getY(j),id=Number(outsole.getX(j)>0)*2+Number(outsole.getZ(j)/unit>30)
+            contact[id]=Math.min(d,contact[id]);groundMin=Math.min(d,groundMin)
+          }
+          if(!blended&&clip.name==='Idle')stanceError=Math.max(stanceError,...contact.map(Math.abs))
+        }
         for(const [a,b] of pairings){
           let n=0,lo=Infinity,hi=-Infinity,first=''
           probes[a].bvh.bvhcast(probes[b].bvh,identity,{intersectsTriangles(tri,other){
             if(!tri.intersectsTriangle(other))return false
+            if(a==='Feet'&&b==='Slipper'){
+              // A contact on the sewn rim is expected. Test the interiors independently.
+              const A=[tri.a,tri.b,tri.c],B=[other.a,other.b,other.c]
+              if(A.some(p=>B.some(t=>p.distanceToSquared(t)<1e-8))){
+                const inside=tri.clone(),center=tri.getMidpoint(new Vector3())
+                for(const p of [inside.a,inside.b,inside.c])p.lerp(center,.003)
+                if(!other.intersectsTriangle(inside))return false
+              }
+            }
             const {x,y,z}=other.a
             // The opening where the tail joins the waist is an intentional shared volume.
             if(a==='Satin'&&b==='Scales'&&y<407&&Math.abs(x)<88)return false
@@ -208,9 +254,11 @@ async function main(){
     }
     action?.stop()
   }
-  const result={mode:live?'runtime':'clips',joints:Object.keys(bones).length,continuousHands:2,continuousSleeves:2,lowerBackDepthMm:Number((waistDepth*unit*1000).toFixed(2)),upperBackDepthMm:Number((backDepth*unit*1000).toFixed(2)),samples,checkedPairs:pairings,gaitErrorMm:Number((1000*unit*gaitError).toFixed(2)),minSeatedClearanceMm:Number((1000*unit*handMin).toFixed(2)),intersectingSamples:Object.fromEntries(hits)}
+  const result={mode:live?'runtime':'clips',joints:Object.keys(bones).length,continuousHands:2,continuousSleeves:2,continuousOuterSkirt:1,shoeRimVertices:border.size,minSoleClearanceMm:Number((groundMin*unit*1000).toFixed(3)),stanceContactErrorMm:Number((stanceError*unit*1000).toFixed(3)),lowerBackDepthMm:Number((waistDepth*unit*1000).toFixed(2)),upperBackDepthMm:Number((backDepth*unit*1000).toFixed(2)),samples,checkedPairs:pairings,gaitErrorMm:Number((1000*unit*gaitError).toFixed(2)),minSeatedClearanceMm:Number((1000*unit*handMin).toFixed(2)),intersectingSamples:Object.fromEntries(hits)}
   console.info(process.argv.includes('--json')?JSON.stringify(result):result)
   assert(gaitError*unit<.001,'Ankle trajectory deviates from foot targets by at least 1 mm')
+  assert(stanceError*unit<.001,'Heel or forefoot fails to plant in idle')
+  assert(groundMin>=-.001,'Sole drops below the floor')
   assert.equal(hits.size,0,'Check intersections using --detail')
   live?.dispose();mixer.uncacheRoot(scene)
 }

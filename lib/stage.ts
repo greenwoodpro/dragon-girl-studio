@@ -36,8 +36,13 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
     const framed=sit?Math.max(2.12,2.35/cam.aspect)/(2*Math.tan(cam.fov*Math.PI/360)):dist
     const rear=T.MathUtils.smoothstep(-Math.cos(facing),0,1)
     const close=1.69+.18*Math.abs(Math.sin(facing))+1.56*rear
-    const d=face?Math.max(close,(1.4+.55*rear)/cam.aspect):framed
-    if(face&&player){
+    const motion=[1,2,3,5,6].includes(state.action)
+    const shoeDistance=motion?Math.max(2.35,3.9/cam.aspect):Math.max(1.41,1.81/cam.aspect)
+    const d=state.footView?shoeDistance:face?Math.max(close,(1.4+.55*rear)/cam.aspect):framed
+    if(state.footView){
+      const depth=sit?.49:.066
+      aim.set(depth*Math.sin(facing),motion?.263:.16,depth*Math.cos(facing))
+    }else if(face&&player){
       player.focus(aim)
       aim.y-=.22*rear
     }else aim.set(0,face?1.645:sit?.662:.865,sit?-.023:0)
@@ -145,7 +150,7 @@ export function startStage(canvas:HTMLCanvasElement,current:()=>Settings,update:
       if(reduce.matches||Math.abs(remaining)<.002){facing=target;turning=false}
     }
     player.update(state,dt,mouse,facing)
-    if(preset&&state.closeup)view()
+    if(preset&&(state.closeup||state.footView))view()
     if(auto){
       const k=1-Math.exp(-dt*(state.closeup?14:state.action===4?5.4:9))
       controls.target.lerp(aim,k);cam.position.lerp(destination,k)

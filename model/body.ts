@@ -1,11 +1,12 @@
-import { type P,type Bind,type Section,PI,tau,sin,cos,smooth,abs,mix,lock,cord,bead,jewel,joint,knot,surface,lerp,exp,spline } from './mesh'
+import { type P,type Bind,type Section,PI,tau,sin,cos,smooth,abs,mix,lock,cord,bead,jewel,joint,surface,lerp,exp,spline } from './mesh'
+import {ankleSegments,slipper} from './slipper'
 import {buildHand,wristSegments} from './hand'
 const flesh=0xffe3d7, ivory=0xfffbff, metal=0xae9bc6
 export const torso=(_:number,[,y]:P):Bind=>y<264?['Spine','Chest',smooth(264,213,y)]:['Hips','Spine',smooth(326,264,y)]
 export function body(){
   joint('Root','',[0,831,0]);joint('Hips','Root',[0,345,0]);joint('Spine','Hips',[0,276,0]);joint('Chest','Spine',[0,215,0]);joint('Neck','Chest',[0,164,0])
   lock('Skin',[[0,113,0,16],[0,140,0,14.6,17],[0,154,0,17.8,21]],(a,v)=>mix(0xe7a8ac,flesh,.62+.24*cos(a)-.15*v),(_,p)=>['Chest','Neck',smooth(169,131,p[1])],{u:48})
-  const profile=spline([[18,22,153],[25,27,166],[44,46,190],[47,63,206],[46.8,66,222],[40,53,236],[35,44,252],[33.6,42,276],[40,42,299],[50,45,322],[56,46,349],[53,42,371],[31,23,385]])
+  const profile=spline([[18,22,153],[25,27,166],[43,45.2,190],[46.8,61.5,206],[46.5,65.8,222],[39.8,51.6,236],[35,44,252],[33.6,42,276],[40,42,299],[50,45,322],[56,46,349],[53,42,371],[31,23,385]])
   const back = spline([21,24,29.4,31,30,28,25,23.5,30,39,44,40,22].map(d => [d,0,0]))
   const bell=(d:number,r:number)=>exp(-((d/r)**2))
   const plunge=7/12
@@ -15,11 +16,13 @@ export function body(){
   const pos=(a:number,v:number):P=>{
     const [r,d,y]=profile(v),c=cos(a)
     const shoulder=bell(y-177,11)*smooth(.48,.94,abs(sin(a)))
-    const x=sin(a)*(r+14.5*shoulder)
-    const cup=bell(y-216,18.4),waist=bell(y-262,24)
-    const support=4.7*bell(abs(x)-17,13)-1.05*bell(x,6.5)
-    const stretch=(.48*sin(a*12-.072*y)+.34*cos(a*17+.14*y))*(.22+.78*waist)
-    const front=c*d+(cup*support+stretch)*smooth(.02,.66,c)
+    const side=smooth(.56,.97,abs(sin(a)))
+    const x=sin(a)*(r+14.5*shoulder+side*(1.76*bell(y-218,15)-1.48*bell(y-194,9)))
+    const cup=bell(y-218,y<218?19.2:13.8),waist=bell(y-262,24)
+    const support=5.85*bell(abs(x)-18,15.8)-1.46*bell(x,7.5)
+    const stretch=(.39*sin(a*12-.072*y)+.32*cos(a*17+.14*y))*(.17+.83*waist)
+    const undercut=1.94*bell(y-239+1.1*cos(a*5),5.9)
+    const front=c*d+(cup*support+stretch-undercut)*smooth(.02,.63,c)+3.1*side*cup*smooth(-.1,.43,c)
     const blades=bell(y-206,23)*bell(abs(x)-19,10)
     const groove=(1.13*bell(x,6.1)-1.18*blades)*smooth(-.21,-.79,c)
     const rear=c*back(v)[0]+groove
@@ -106,16 +109,10 @@ function arm(s:number){
 }
 function leg(s:number){
   const thigh=joint('Thigh'+s,'Hips',[s*25,357,0]),leg=joint('Shin'+s,thigh,[s*30,558,11]),foot=joint('Foot'+s,leg,[s*23,756,0])
-  const w=(_:number,[,y,z]:P):Bind=>y<407?['Hips',thigh,smooth(335,391,y+z*.29)]:y<633?[thigh,leg,smooth(533,580,y)]:[leg,foot,smooth(732,768,y)]
+  const w=(_:number,[,y,z]:P):Bind=>y<407?['Hips',thigh,smooth(335,391,y+z*.29)]:y<633?[thigh,leg,smooth(533,580,y)]:[leg,foot,smooth(730,755,y)]
   const pad=(path:Section[]):Section[]=>path.map(([x,y,z,r,h])=>[x*s,y,z,r,h])
-  lock('Skin',pad([[25,325,0,8],[27,359,0,30,36],[28,399,3,31,35],[31,445,6,28.5,33],[30,511,10,21,23],[30,547,12,18,21],[30,562,12,18,20],[29,586,3,19.7,23],[28,619,-3,21.6,25],[27,654,-4,19,21],[24,718,1,12,13],[23,749,1,11,13],[23,766,4,12,16],[24,788,23,14,17],[25,813,47,16,10],[25,819,61,1]]),(a,t,p)=>mix(0xf1afb0,0xffe6dc,.59+.36*cos(a)-.27*exp(-(((p[1]-553)/18)**2))),w,{u:24})
+  const calf=lock('Skin',pad([[25,325,0,8],[27,359,0,30,36],[28,399,3,31,35],[31,445,6,28.5,33],[30,511,10,21,23],[30,547,12,18,21],[30,562,12,18,20],[29,586,3,19.7,23],[28,619,-3,21.6,25],[27,654,-4,19,21],[25.1,688,-1.4,14.4,16],[24,713,1,12.1,13.7],[23,730,1,11.3,13],[23,744,1,11.35,13.55]]),(a,t,p)=>mix(0xf1afb0,0xffe6dc,.59+.36*cos(a)-.27*exp(-(((p[1]-553)/18)**2))),w,{u:ankleSegments})
   lock('Filigree',pad([[30,461,7,29.2,32],[30,473,7,27.8,31],[30,478,7,27,31]]),0xb8a8cd,thigh,{u:24,ripple:(a,t)=>1+.034*sin(9*a+t*3)})
   jewel([s*30,479,40],5,thigh)
-  lock('Filigree',pad([[23,708,1,13.8,15],[23,713,1,14.1,15.1],[23,719,1,13.5,14.5]]),metal,leg,{u:24})
-  for(let j=0;j<12;j++)bead([s*23+13*sin(j*tau/12),714+2*cos(j*PI),1+15*cos(j*tau/12)],2.5,leg)
-  jewel([s*23,718,16],4,leg)
-  lock('Satin',pad([[23,754,-14,2],[23,767,-8,14,10],[23,782,3,16,12],[24,799,22,16,9],[25,812,44,18,13],[26,818,63,18,12],[27,822,78,10,8],[27,825,86,.1]]),ivory,foot,{u:24})
-  lock('Filigree',pad([[23,765,-8,9],[23,781,-9,5],[23,824,-9,3],[23,831,-9,4]]),metal,foot)
-  cord('Filigree',[[s*23,715,14],[s*22,757,17],[s*24,782,37],[s*25,804,53]],1.3,metal,w)
-  knot([s*25,805,64],8,foot,0,1.1)
+  slipper(s,calf,w)
 }

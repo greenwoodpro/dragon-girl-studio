@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect,useRef,useState } from 'react'
-import { Camera,Fullscreen,LoaderCircle,Minimize,Mouse,MousePointer2,Move,RotateCcw,ScanFace,Scan } from 'lucide-react'
+import { Camera,Footprints,Fullscreen,LoaderCircle,Minimize,Mouse,MousePointer2,Move,RotateCcw,ScanFace,Scan } from 'lucide-react'
 import { Controls } from '@/components/controls'
 import { Downloads } from '@/components/downloads'
 import { defaults,type Settings,type Update } from '@/lib/performance'
@@ -9,12 +9,13 @@ import { asset,type ResourceSizes } from '@/lib/assets'
 import type { startStage } from '@/lib/stage'
 
 function Viewbar({state,update}:{state:Settings;update:Update}){
-  function view(name:string,closeup=false){update({view:name,closeup,shot:state.shot+1})}
+  function view(name:string,closeup=false,footView=false){update({view:name,closeup,footView,shot:state.shot+1})}
   return <nav className="viewbar" aria-label="角色朝向与取景">
-    <div className="views glass">{['正面','侧面','背面'].map((name,i)=><button key={name} type="button" aria-pressed={state.view===name} onClick={()=>view(name,state.closeup)}>
+    <div className="views glass">{['正面','侧面','背面'].map((name,i)=><button key={name} type="button" aria-pressed={state.view===name} onClick={()=>view(name,state.closeup,state.footView)}>
       <span aria-hidden="true" className={`cube cube-${i}`}><span/><span/><span/></span>{name}
     </button>)}</div>
     <button type="button" aria-label={state.closeup?'查看全身':'面部特写'} title={state.closeup?'查看全身':'面部特写'} className="circle glass" aria-pressed={state.closeup} onClick={()=>view(state.view,!state.closeup)}>{state.closeup?<Scan/>:<ScanFace/>}</button>
+    <button type="button" className="circle glass" aria-label={state.footView?'查看全身':'鞋履特写'} title={state.footView?'查看全身':'鞋履特写'} aria-pressed={state.footView} onClick={()=>view(state.view,false,!state.footView)}>{state.footView?<Scan/>:<Footprints/>}</button>
     <button type="button" className="circle glass" aria-label="重置视角" title="重置视角" onClick={()=>view('正面')}><RotateCcw/></button>
   </nav>
 }
@@ -46,7 +47,7 @@ export function Studio({sizes,offline=false}:{sizes:ResourceSizes;offline?:boole
     <div className="viewport">
       <canvas ref={ref} tabIndex={0} aria-label="GPT 龙娘三维角色。水平拖动让角色转身，滚轮缩放，右键平移。键盘左右键转身，加减号缩放，回车互动。" data-ready={status==='ready'}/>
       {status!=='ready'&&<div className="notice glass" role="status">{status==='loading'?<><LoaderCircle className="animate-spin"/>正在加载龙娘</>:<><span>未能启动 3D 预览，请检查 WebGL 2 支持。</span><button type="button" className="link" onClick={()=>{ready('loading');reset(n=>n+1)}}>重试</button></>}</div>}
-      {!state.closeup&&<Tips/>}
+      {!state.closeup&&!state.footView&&<Tips/>}
     </div>
     <header>
       <div className="brand"><span className="mark" aria-hidden="true" style={{maskImage:`url('${asset('/knot.svg')}')`}}/><h1>GPT 龙娘</h1><span className="divider"/><span>3D 角色展示</span></div>

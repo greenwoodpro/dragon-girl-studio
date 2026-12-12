@@ -81,7 +81,7 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
       flap:spring.move('flap',Number(state.wing)*Math.sin(time*1.54),dt,9),
       fold:T.MathUtils.clamp(spring.move('fold',1-state.spread,dt,9,.88),0,1),
       curl:spring.move('curl',state.curl,dt,10,.88),
-      hair:cascade.map((_,i)=>spring.move('locks'+i,hair*i*(1.24*Math.sin(time*1.93-i*.63)*move+.64*turn+.53*wind-.67*head.y),delta,12-i,.66)),
+      hair:cascade.map((_,i)=>spring.move('locks'+i,hair*i*(.81*Math.sin(time*1.69-i*.51)*move+.76*turn+.65*wind-.71*head.y),delta,13-1.24*i,.78)),
       tail:tailPath.map((_,i)=>spring.move('tail'+i,Number(state.tail)*i*(1.71*Math.sin(time*1.58-i*.434)-.87*turn),delta,8-i*.26,.72)),
     })
     positionSleeves(q,seated,Number(step),(s,i,origin)=>{
@@ -100,8 +100,9 @@ export function animator(root:T.Group,clips:T.AnimationClip[],onEnd:()=>void){
     const fit=adjustLeg||blending?pattern(q,lift/unit,seated,time,move*.48):null
     for(let row=1;row<skirtRows.length;row++){
       const k=row/(skirtRows.length-1)
-      const swing=cloth*k*k*(4*Math.sin(time*2.4-2*k)*move+5.6*turn+3*wind)
-      const d=spring.move('Silk'+row,swing,delta,13-row*.6)
+      const drag=1-.29*k**5
+      const swing=cloth*k*k*drag*(2.25*Math.sin(time*1.86-1.7*k)*move+5.5*turn+3.4*wind)
+      const d=spring.move('Silk'+row,swing,delta,14-row*.96,.74+.13*k)
       for(let i=0;i<8;i++){
         const name=skirtBone(i,row),p=bones[name].position
         if(fit){
