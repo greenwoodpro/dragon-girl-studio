@@ -69,16 +69,29 @@ Token 明文暴露在会话记录里了，**建议作废重发**：
 | 第三轮 | `30f25f0` | 后掠龙角、二次元侧脸、松散长发、露背腰线、龙尾脊鳞、连续袍袖 |
 | 文档 | `6177923` | 记录第四轮待修问题，重写 v0 提示词 |
 | 第四轮 | `3980d94` | 新增 `model/slipper.ts` 独立鞋履模块，模型 22.9MB |
+| 交接 | `d88b963` | 新增 HANDOFF.md |
+| **第五轮** | **`f6dcbca`** | **头发跟随物理、领口装饰、部件检视面板，模型 26.71MB** |
 
-## 五、当前待修问题（第四轮之后仍存在）
+### 第五轮新增模块
 
-按优先级，逐条对应参考图：
+| 文件 | 作用 |
+|---|---|
+| `lib/dynamics.ts` | 舞台坐标系下的自由粒子动力学 |
+| `lib/follow-through.ts` | 世界空间积分，重力驱动的发丝弹簧跟随 |
+| `lib/inspection.ts` | 按部件分组的顶点偏移检视 |
+| `model/finery.ts` | 领口缎带、蕾丝与珠宝装饰 |
+| `components/inspection.tsx` | 部件检视面板 UI |
+| `app/studio.css` | 工作室样式 |
+
+## 五、当前待修问题（第五轮之后）
+
+按优先级，逐条对应参考图。**第五轮已处理头发物理与领口装饰，以下需复核是否仍有问题**：
 
 1. **鞋和脚** —— 穿模。参考图是白色缎面尖头高跟鞋，鞋头小玫瑰金属饰，脚背裸露，脚踝珍珠+紫宝石绑带
 2. **裙边不是独立飘带** —— 之前误判为丝带，实际是**长袍衣摆自身的褶皱边缘**，同一块布料的波浪裙边，要合并回裙摆结构
 3. **侧脸轮廓** —— 二次元特征不足，需要鼻尖小翘角、下颌线锐利、眼窝深、睫毛长
 4. **耳朵** —— 精灵耳与头发穿插
-5. **头发** —— 仍偏糊，需要一缕缕分得开、有空气感、发尾自然散开
+5. **头发** —— 松散感与空气感（第五轮已加跟随物理，需看效果）
 6. **胸部与侧胸** —— 侧面轮廓与参考图不符，需自然挺立曲线、腋下过渡平滑
 7. **龙角** —— 根部连接、弧度、环状纹理、后视间距
 8. **其他** —— 脚踝绑带珍珠宝石、裙摆蕾丝边、玫瑰装饰层次
@@ -87,13 +100,14 @@ Token 明文暴露在会话记录里了，**建议作废重发**：
 
 | 问题 | 文件 | 关键位置 |
 |---|---|---|
-| 鞋和脚 | `model/slipper.ts`（新）、`model/body.ts` | `leg()` 第 107-121 行 |
+| 鞋和脚 | `model/slipper.ts`、`model/body.ts` | `leg()` 第 107-121 行 |
 | 裙边/飘带 | `model/skirt-panels.ts`、`lib/skirt.ts` | 裙摆分片与物理 |
 | 侧脸 | `model/portrait.ts` | `profile()` 第 13 行 |
-| 头发 | `model/hair.ts` | `layer()` 第 33-46 行 |
+| 头发 | `model/hair.ts`、`lib/follow-through.ts` | `layer()` 第 33-46 行 |
 | 龙角/翼/尾 | `model/dragon.ts` | `wing()`、`chain('Tail',...)` |
 | 步态支撑 | `model/gait.ts` | `shoeHeight()` 第 24 行 |
-| 服装 | `model/couture.ts` | 服装构造 |
+| 服装 | `model/couture.ts`、`model/finery.ts` | 服装与装饰 |
+| 部件检视 | `lib/inspection.ts`、`components/inspection.tsx` | 顶点偏移 |
 
 ## 七、v0.app 工作流（重要）
 
@@ -152,16 +166,61 @@ pnpm release                      # 重建+校验+打包
 
 ## 十、UI 问题记录（DSH 自身，非工程问题）
 
-用户问过「为什么我发的消息会包在白色轮廓里」。
+### 用户描述
 
-**结论：这是皮肤插件的设计，不是 bug。**
+「我发送消息有个气泡框，这是正确的；你的回复有个气泡框，这也是正确的；但**我的不应该包裹在你的里面**，应该是分开的，正如我发一句你回一句，气泡框是分开的。」
 
-- 来源：`dsh-wb-skin` 的 `[data-message-bubble]` 规则
-- 该规则给**用户消息气泡**加背景：`color-mix(in srgb, var(--dsw-specific-bubble) var(--dsh-any-bubble-pct,100%), transparent)`
-- 透明度变量 `--dsh-any-bubble-pct` 由 `dsh-background-by-model` 插件设置
-- **用户气泡和助手回复本来就都有气泡**，只是助手回复的卡片样式更明显，所以看起来像「只有回复才有框」
+### 调查结论（已定位到具体规则）
 
-如果要调整，改 `dsh-wb-skin/client.js` 里那条规则，或调整 background 插件的 bubble 透明度设置。**不要动工程仓库。**
+**根因在 `dsh-wb-skin` 的 CSS，不是 DSH 核心。**
+
+关键规则（`dsh-wb-skin/client.js` 约 16430 字符处）：
+
+```css
+/* 助手回复：加背景 + 左右边框 + 圆角 */
+[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind]:not([data-chat-flow-kind="user"]), [data-step-process]){
+  background: var(--dsh-any-chat-surface, ...) !important;
+  border-left-width: 1px !important;
+  border-right-width: 1px !important;
+}
+
+/* 用户消息：只加 margin，不给背景 */
+[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind="user"], ...):not(:first-child){
+  margin-top: 46px !important;
+}
+
+/* 助手回复紧跟用户消息时：上边框 + 圆角 + 只留 12px 间距 */
+[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind]:not([data-chat-flow-kind="user"]), ...):is(...[data-chat-flow-kind="user"] + *){
+  margin-top: 12px !important;
+  border-top-width: 1px !important;
+  border-top-left-radius: 16px !important;
+  border-top-right-radius: 16px !important;
+}
+```
+
+**问题就在第三条**：助手回复紧跟在用户消息后面时，皮肤把间距从 46px 压到 **12px**，并给助手卡片加上左边框、右边框、上边框和圆角。视觉上助手卡片像是「吸附」在用户消息下面，加上用户气泡本身的背景，看起来就像用户消息被包在助手的大框里。
+
+### 修复方向
+
+把「用户消息 → 助手回复」之间的间距恢复，并去掉助手卡片吸附时的上边框/圆角，让两者视觉上完全分离：
+
+```css
+/* 取消吸附：保持和普通消息一样的间距与直角 */
+[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind]:not([data-chat-flow-kind="user"]), [data-step-process]):is([data-chat-flow-kind="user"] + *){
+  margin-top: 46px !important;
+  border-top-width: 0 !important;
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+```
+
+改 `dsh-wb-skin/client.js` 里那三条规则即可。**这属于 DSH 配置，不是工程文件，不要动工程仓库。**
+
+### 补充：气泡背景来源
+
+- 用户气泡背景来自 `[data-message-bubble]` 规则，用 `--dsw-specific-bubble` 上色
+- 透明度由 `dsh-background-by-model` 插件的 `--dsh-any-bubble-pct` 控制（默认 100%）
+- 两个插件各管一层，改间距要改 `dsh-wb-skin`，改颜色深浅要改 `dsh-background-by-model`
 
 ---
 
